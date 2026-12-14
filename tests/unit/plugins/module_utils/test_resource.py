@@ -1,0 +1,264 @@
+# -*- coding: utf-8 -*-
+# Copyright 2026 Dragon Security
+# SPDX-License-Identifier: Apache-2.0
+"""ModelResource / SettingsResource against an in-memory fake of the OPNsense API.
+
+The fake reproduces the wire quirks seen on a live 26.7 firewall:
+  * list fields come back from get<Item> as option maps {key: {value, selected}}
+  * an option map whose keys are exactly 0..n-1 is a JSON array, an empty one is []
+  * search rows show display text, not keys
+"""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.api import OPNsenseError
+from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource import (
+    Field,
+    ModelResource,
+    ResourceSpec,
+    SettingsResource,
+    from_api,
+)
+
+CATEGORIES = {'c-uuid-1': 'web', 'c-uuid-2': 'dns'}
+INTERFACES = {'lan': 'LAN', 'wan': 'WAN'}
+LEVELS = ['low', 'mid', 'high']  # keys 0..2 -> serialised as a JSON array
+
+SPEC = ResourceSpec.from_dict({
+    'controller': 'test/thing',
+    'item': 'Item',
+    'root': 'thing',
+    'key': ['name', 'kind'],
+    'apply': 'test/service/reconfigure',
+    'create_defaults': {'enabled': True},
+    'fields': {
+        'name': {'api': 'name', 'kind': 'str'},
+        'kind': {'api': 'kind', 'kind': 'select', 'default': 'a'},
+        'enabled': {'api': 'enabled', 'kind': 'bool'},
+        'hosts': {'api': 'hosts', 'kind': 'list', 'sep': '\n'},
+        'interface': {'api': 'interface', 'kind': 'multiselect'},
+        'categories': {'api': 'categories', 'kind': 'multiselect', 'relation': True},
+        'level': {'api': 'level', 'kind': 'select'},
+        'port': {'api': 'opts.port', 'kind': 'int'},
+        'password': {'api': 'password', 'kind': 'str', 'secret': True, 'sensitive': True},
+    },
+})
+
+
+def option_map(options: dict, selected: list[str]):
+    return {k: {'value': v, 'selected': int(k in selected)} for k, v in options.items()}
+
+
+class FakeClient:
+    def __init__(self):
+        self.items = {}
+        self.settings = {'general': {'port': '53', 'mode': 'x'}}
+        self.calls = []
+
+    def _render(self, raw: dict) -> dict:
+        level = raw.get('level', '')
+        return {
+            'name': raw.get('name', ''),
+            'kind': option_map({'a': 'A', 'b': 'B'}, [raw.get('kind', 'a')]),
+            'enabled': raw.get('enabled', '0'),
+            'hosts': raw.get('hosts', ''),
+            'interface': option_map(INTERFACES, raw.get('interface', '').split(',')),
+            'categories': option_map(CATEGORIES, raw.get('categories', '').split(',')) or [],
+            'level': [{'value': v, 'selected': int(str(i) == level)} for i, v in enumerate(LEVELS)],
+            'opts': {'port': raw.get('opts', {}).get('port', '')},
+            'password': '',  # write-only
+        }
+
+    def get(self, path, *args):
+        self.calls.append(('GET', path, args))
+        if path == 'test/settings/get':
+            return {'testmodel': copy.deepcopy(self.settings)}
+        if args:
+            return {'thing': self._render(self.items[args[0]])}
+        return {'thing': self._render({})}
+
+    def post(self, path, *args, data=None):
+        self.calls.append(('POST', path, args, copy.deepcopy(data)))
+        verb = path.rsplit('/', 1)[1]
+        if verb == 'searchItem':
+            return {'rows': [{'uuid': u, 'name': i.get('name'), 'kind': 'display text'}
+                             for u, i in self.items.items()]}
+        if verb == 'addItem':
+            if data['thing'].get('name') == 'invalid':
+                return {'result': 'failed', 'validations': {'thing.name': 'bad name'}}
+            uuid = f'uuid-{len(self.items)}'
+            self.items[uuid] = data['thing']
+            return {'result': 'saved', 'uuid': uuid}
+        if verb == 'setItem':
+            merged = self.items[args[0]]
+            for k, v in data['thing'].items():
+                merged[k] = dict(merged.get(k, {}), **v) if isinstance(v, dict) else v
+            return {'result': 'saved'}
+        if verb == 'delItem':
+            del self.items[args[0]]
+            return {'result': 'deleted'}
+        if verb == 'set':
+            for section, values in data['testmodel'].items():
+                self.settings[section].update(values)
+            return {'result': 'saved'}
+        if verb == 'reconfigure':
+            return {'status': 'ok'}
+        raise AssertionError(f'unexpected call {path}')
+
+    def posted(self, verb):
+        return [c for c in self.calls if c[0] == 'POST' and c[1].endswith(verb)]
+
+
+class FakeModule:
+    def __init__(self, check_mode=False, **params):
+        self.params = dict({o: None for o in SPEC.fields}, **params)
+        self.check_mode = check_mode
+        self._diff = True
+
+
+def ensure(client, state='present', check=False, match=None, update_secrets='on_create', **params):
+    module = FakeModule(check_mode=check, **params)
+    return ModelResource(module, SPEC, client, match=match, update_secrets=update_secrets).ensure(state)
+
+
+@pytest.fixture
+def client():
+    return FakeClient()
+
+
+# --- value normalisation ---------------------------------------------------------
+
+def test_array_encoded_option_map_reads_index_as_key():
+    value, options = from_api(Field('level', kind='select'),
+                              [{'value': 'low', 'selected': 0}, {'value': 'mid', 'selected': 1}])
+    assert value == '1'
+    assert options == {'0': 'low', '1': 'mid'}
+
+
+def test_empty_array_is_an_empty_option_map():
+    assert from_api(Field('categories', kind='multiselect'), []) == ([], {})
+    assert from_api(Field('level', kind='select'), []) == ('', {})
+
+
+def test_free_form_list_splits_on_separator():
+    assert from_api(Field('hosts', kind='list', sep='\n'), 'a\nb\n') == (['a', 'b'], None)
+
+
+# --- lifecycle --------------------------------------------------------------------
+
+def test_create_sends_defaults_and_maps_display_names(client):
+    r = ensure(client, name='t1', hosts=['10.0.0.1'], interface=['LAN'], categories=['web'], port=8080)
+    assert r['changed'] and r['uuid'] == 'uuid-0'
+    assert client.items['uuid-0'] == {
+        'name': 't1', 'enabled': '1', 'hosts': '10.0.0.1', 'interface': 'lan',
+        'categories': 'c-uuid-1', 'opts': {'port': '8080'},
+    }
+    assert r['diff']['after']['categories'] == ['web']  # relation shown by name
+    assert client.posted('reconfigure')
+
+
+def test_second_run_is_a_no_op(client):
+    params = dict(name='t1', hosts=['b', 'a'], interface=['lan'], categories=['web'], port=8080)
+    ensure(client, **params)
+    n = len(client.posted('reconfigure'))
+    reordered = dict(params)
+    reordered['hosts'] = ['a', 'b', 'a']  # order and duplicates ignored
+    r = ensure(client, **reordered)
+    assert not r['changed']
+    assert len(client.posted('reconfigure')) == n
+
+
+def test_update_sends_only_changed_fields(client):
+    ensure(client, name='t1', hosts=['a'], port=1)
+    r = ensure(client, name='t1', hosts=['a'], port=2)
+    assert r['changed']
+    assert client.posted('setItem')[-1][3] == {'thing': {'opts': {'port': '2'}}}
+    assert r['diff'] == {'before': {'name': 't1', 'hosts': ['a'], 'port': '1'},
+                         'after': {'name': 't1', 'hosts': ['a'], 'port': '2'}}
+
+
+def test_unset_key_option_uses_model_default(client):
+    ensure(client, name='t1', kind='a')
+    r = ensure(client, name='t1')  # kind defaults to 'a'
+    assert not r['changed']
+
+
+def test_key_distinguishes_items(client):
+    ensure(client, name='t1', kind='a')
+    r = ensure(client, name='t1', kind='b')
+    assert r['changed'] and len(client.items) == 2
+
+
+def test_check_mode_changes_nothing(client):
+    r = ensure(client, check=True, name='t1')
+    assert r['changed'] and 'uuid' in r and r['uuid'] is None
+    assert not client.items and not client.posted('addItem')
+
+
+def test_delete_and_absent_again(client):
+    ensure(client, name='t1')
+    assert ensure(client, state='absent', name='t1')['changed']
+    assert not client.items
+    assert not ensure(client, state='absent', name='t1')['changed']
+
+
+def test_write_only_secret_sent_on_create_only(client):
+    ensure(client, name='t1', password='s3cret')
+    assert client.items['uuid-0']['password'] == 's3cret'
+    r = ensure(client, name='t1', password='other')
+    assert not r['changed']  # on_create: not compared, not sent
+    r = ensure(client, name='t1', password='other', update_secrets='always')
+    assert r['changed'] and r['diff']['after']['password'] == '<hidden>'
+
+
+def test_validation_errors_name_the_option(client):
+    with pytest.raises(OPNsenseError, match='addItem rejected: name: bad name'):
+        ensure(client, name='invalid')
+
+
+def test_ambiguous_match_is_an_error(client):
+    ensure(client, name='t1', kind='a')
+    ensure(client, name='t1', kind='b')
+    with pytest.raises(OPNsenseError, match='2 items match'):
+        ensure(client, name='t1', match=['name'])
+
+
+def test_missing_key_value_is_an_error(client):
+    with pytest.raises(OPNsenseError, match="'name' is required"):
+        ensure(client, hosts=['a'])
+
+
+# --- settings ---------------------------------------------------------------------
+
+SETTINGS = ResourceSpec.from_dict({
+    'controller': 'test/settings',
+    'root': 'testmodel',
+    'apply': 'test/service/reconfigure',
+    'fields': {
+        'general.port': {'api': 'general.port', 'kind': 'int'},
+        'general.mode': {'api': 'general.mode', 'kind': 'str'},
+    },
+})
+
+
+def settings(client, check=False, **params):
+    module = FakeModule(check_mode=check, **params)
+    return SettingsResource(module, SETTINGS, client).ensure_settings()
+
+
+def test_settings_partial_update_and_idempotence(client):
+    r = settings(client, general={'port': 5353, 'mode': None})
+    assert r['changed']
+    assert client.posted('/set')[-1][3] == {'testmodel': {'general': {'port': '5353'}}}
+    assert client.settings['general'] == {'port': '5353', 'mode': 'x'}
+    assert not settings(client, general={'port': 5353})['changed']
+
+
+def test_settings_check_mode(client):
+    r = settings(client, check=True, general={'mode': 'y'})
+    assert r['changed'] and r['diff']['after'] == {'general.mode': 'y'}
+    assert client.settings['general']['mode'] == 'x'
