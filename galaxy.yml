@@ -19,5 +19,10 @@ build_ignore:
   - .gitignore
   - .scratch
   - tools
+  - .github
+  - .dragon
+  - .dragon.yaml
+  - .dragon-baseline.yaml
+  - policies
   - tests/output
   - '*.tar.gz'

@@ -1,0 +1,5 @@
+---
+# Every module talks to the OPNsense API from the controller (connection: local);
+# none runs on a managed host, so only controller Pythons apply.
+modules:
+  python_requires: controller

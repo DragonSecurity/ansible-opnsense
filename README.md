@@ -2,7 +2,7 @@
 
 Ansible collection that manages OPNsense firewalls through the OPNsense REST
 API. It targets **OPNsense 26.7** and needs no Python packages beyond
-`ansible-core`.
+`ansible-core` (2.20 or later; CI tests 2.20, 2.21 and 2.22).
 
 Almost every module is **generated from the OPNsense 26.7.11 source**: the API
 controllers, model XML and form XML of `opnsense/core` and `opnsense/plugins`.
@@ -151,7 +151,7 @@ rejected or the API user lacks a privilege:
 ## Regenerating
 
 ```sh
-tools/regenerate.sh 26.7.11
+tools/regenerate.sh            # release in tools/OPNSENSE_VERSION
 ```
 
 fetches `opnsense/core` and `opnsense/plugins` at that tag into the git-ignored

@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Regenerate every GENERATED module from the OPNsense source of one release.
 #
-#   tools/regenerate.sh 26.7.11
+#   tools/regenerate.sh            # the version in tools/OPNSENSE_VERSION
+#   tools/regenerate.sh 26.7.12    # another release (then update that file)
 #
 # Fetches opnsense/core and opnsense/plugins at that tag into .scratch/upstream
 # (git-ignored, reused when already present) and runs tools/generate.py over both.
 set -euo pipefail
 
-VERSION="${1:?usage: tools/regenerate.sh <opnsense-version, e.g. 26.7.11>}"
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# Default: the release the committed modules are generated from.
+VERSION="${1:-$(tr -d '[:space:]' < "$HERE/tools/OPNSENSE_VERSION")}"
 CACHE="$HERE/.scratch/upstream"
 mkdir -p "$CACHE"
 [ -f "$HERE/.scratch/.gitignore" ] || printf '*\n' > "$HERE/.scratch/.gitignore"
