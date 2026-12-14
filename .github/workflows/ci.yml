@@ -20,7 +20,7 @@ concurrency:
 env:
   # ansible-test only runs from inside ansible_collections/<namespace>/<name>.
   COLLECTION: ansible_collections/dragonsecurity/opnsense
-  PYTHON: "3.13"
+  PYTHON_VERSION: "3.13"
 
 jobs:
   sanity:
@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON }}
+          python-version: ${{ env.PYTHON_VERSION }}
       - name: Install ansible-core ${{ matrix.ansible }}
         run: python -m pip install --disable-pip-version-check "ansible-core~=${{ matrix.ansible }}.0"
       - name: ansible-test sanity
@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON }}
+          python-version: ${{ env.PYTHON_VERSION }}
       - name: Install ansible-core ${{ matrix.ansible }}
         run: python -m pip install --disable-pip-version-check "ansible-core~=${{ matrix.ansible }}.0"
       - name: ansible-test units
@@ -79,7 +79,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON }}
+          python-version: ${{ env.PYTHON_VERSION }}
       - name: Regenerate from upstream OPNsense
         run: tools/regenerate.sh
       - name: No difference to the committed files
@@ -99,7 +99,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON }}
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: python -m pip install --disable-pip-version-check "ansible-core~=2.22.0"
       - name: Build the collection artifact
         run: ansible-galaxy collection build --output-path dist

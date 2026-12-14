@@ -35,7 +35,7 @@ STAMP="$VENV/.requirements"
 if ! cmp -s "$HERE/tools/requirements.txt" "$STAMP" 2>/dev/null; then
   echo "==> preparing generator venv" >&2
   rm -rf "$VENV"
-  "${PYTHON:-python3}" -m venv "$VENV"
+  "${GENERATOR_PYTHON:-python3}" -m venv "$VENV"
   "$VENV/bin/python" -m pip install -q --disable-pip-version-check -r "$HERE/tools/requirements.txt"
   cp "$HERE/tools/requirements.txt" "$STAMP"
 fi
