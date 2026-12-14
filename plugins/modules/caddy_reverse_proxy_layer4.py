@@ -26,6 +26,13 @@ options:
     - Required by OPNsense when creating.
     - 'OPNsense default: C(1).'
     type: bool
+  sequence:
+    description:
+    - Sequence
+    - Rules are sorted based on the sequence number, a higher number means lower priority. Rules without
+      a sequence number will be processed first.
+    - Assigned automatically by OPNsense when unset (1-99999); set it to control the order or number explicitly.
+    type: int
   type:
     description:
     - Routing Type
@@ -258,7 +265,7 @@ options:
     type: list
     elements: str
     default:
-    - description
+    - sequence
   reload:
     description:
     - Apply the change to the running system.
@@ -279,7 +286,7 @@ author:
 EXAMPLES = r"""
 - name: Ensure Caddy layer4 exists
   dragonsecurity.opnsense.caddy_reverse_proxy_layer4:
-    description: example
+    sequence: 1
 """
 
 RETURN = r"""
@@ -295,12 +302,16 @@ SPEC = {
     'controller': 'caddy/reverse_proxy',
     'item': 'Layer4',
     'root': 'layer4',
-    'key': ['description'],
+    'key': ['sequence'],
     'apply': 'caddy/service/reconfigure',
     'fields': {
         'enabled': {
             'path': 'enabled',
             'kind': 'bool',
+        },
+        'sequence': {
+            'path': 'Sequence',
+            'kind': 'int',
         },
         'type': {
             'path': 'Type',

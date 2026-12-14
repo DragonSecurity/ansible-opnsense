@@ -19,7 +19,7 @@
 | `caddy_reverse_proxy_basic_auth` | `caddy/reverse_proxy/*BasicAuth` | description | `caddy/service/reconfigure` |
 | `caddy_reverse_proxy_handle` | `caddy/reverse_proxy/*Handle` | description | `caddy/service/reconfigure` |
 | `caddy_reverse_proxy_header` | `caddy/reverse_proxy/*Header` | description | `caddy/service/reconfigure` |
-| `caddy_reverse_proxy_layer4` | `caddy/reverse_proxy/*Layer4` | description | `caddy/service/reconfigure` |
+| `caddy_reverse_proxy_layer4` | `caddy/reverse_proxy/*Layer4` | sequence | `caddy/service/reconfigure` |
 | `caddy_reverse_proxy_layer4_openvpn` | `caddy/reverse_proxy/*Layer4Openvpn` | description | `caddy/service/reconfigure` |
 | `caddy_reverse_proxy_reverse_proxy` | `caddy/reverse_proxy/*ReverseProxy` | description | `caddy/service/reconfigure` |
 | `caddy_reverse_proxy_subdomain` | `caddy/reverse_proxy/*Subdomain` | description | `caddy/service/reconfigure` |
@@ -144,13 +144,13 @@
 | `kea_dhcpv4_peer` | `kea/dhcpv4/*Peer` | name | `kea/service/reconfigure` |
 | `kea_dhcpv4_reservation` | `kea/dhcpv4/*Reservation` | ip_address | `kea/service/reconfigure` |
 | `kea_dhcpv4_settings` | `kea/dhcpv4/get+set` | _settings_ | `kea/service/reconfigure` |
-| `kea_dhcpv4_subnet` | `kea/dhcpv4/*Subnet` | subnet | `kea/service/reconfigure` |
+| `kea_dhcpv4_subnet` | `kea/dhcpv4/*Subnet` | subnet_id | `kea/service/reconfigure` |
 | `kea_dhcpv6_option` | `kea/dhcpv6/*Option` | description | `kea/service/reconfigure` |
 | `kea_dhcpv6_pd_pool` | `kea/dhcpv6/*PdPool` | subnet, prefix | `kea/service/reconfigure` |
 | `kea_dhcpv6_peer` | `kea/dhcpv6/*Peer` | name | `kea/service/reconfigure` |
 | `kea_dhcpv6_reservation` | `kea/dhcpv6/*Reservation` | ip_address | `kea/service/reconfigure` |
 | `kea_dhcpv6_settings` | `kea/dhcpv6/get+set` | _settings_ | `kea/service/reconfigure` |
-| `kea_dhcpv6_subnet` | `kea/dhcpv6/*Subnet` | subnet | `kea/service/reconfigure` |
+| `kea_dhcpv6_subnet` | `kea/dhcpv6/*Subnet` | subnet_id | `kea/service/reconfigure` |
 | `lldpd_settings` | `lldpd/general/get+set` | _settings_ | `lldpd/service/reconfigure` |
 | `maltrail_sensor_settings` | `maltrail/sensor/get+set` | _settings_ | `maltrail/service/reconfigure` |
 | `maltrail_server_settings` | `maltrail/server/get+set` | _settings_ | `maltrail/serverservice/reconfigure` |
@@ -290,11 +290,8 @@
 | `caddy/reverse_proxy/BasicAuth` | note | identified by description (no natural key in the model) |
 | `caddy/reverse_proxy/Handle` | note | identified by description (no natural key in the model) |
 | `caddy/reverse_proxy/Header` | note | identified by description (no natural key in the model) |
-| `caddy/reverse_proxy/Layer4` | field skipped | Sequence: auto-numbered |
-| `caddy/reverse_proxy/Layer4` | note | identified by description (no natural key in the model) |
 | `caddy/reverse_proxy/ReverseProxy` | note | identified by description (no natural key in the model) |
 | `caddy/reverse_proxy/Subdomain` | note | identified by description (no natural key in the model) |
-| `captiveportal/settings/Zone` | field skipped | zoneid: auto-numbered |
 | `captiveportal/template/Template` | skipped | no add/set endpoint |
 | `core/firmware/Options` | skipped | no search/add/set/del endpoint |
 | `core/tunables/Item` | field skipped | default_value: volatile |
@@ -303,7 +300,6 @@
 | `diagnostics/systemhealth/RrdList` | skipped | no search/add/set/del endpoint |
 | `diagnostics/systemhealth/SystemHealth` | skipped | no search/add/set/del endpoint |
 | `dnsmasq/settings` | field skipped | dns_port: volatile |
-| `dnsmasq/settings/Domain` | field skipped | sequence: auto-numbered |
 | `dnsmasq/settings/TagList` | skipped | no search/add/set/del endpoint |
 | `dyndns/accounts/Item` | field skipped | current_ip: volatile |
 | `dyndns/accounts/Item` | field skipped | current_mtime: volatile |
@@ -327,24 +323,19 @@
 | `firewall/d_nat/Rule` | field skipped | categories: volatile |
 | `firewall/d_nat/Rule` | field skipped | created: volatile |
 | `firewall/d_nat/Rule` | field skipped | destination.address: volatile |
-| `firewall/d_nat/Rule` | field skipped | sequence: auto-numbered |
 | `firewall/d_nat/Rule` | field skipped | source.address: volatile |
 | `firewall/filter/InterfaceList` | skipped | no search/add/set/del endpoint |
 | `firewall/filter/Rule` | field skipped | audit: read-only audit metadata |
 | `firewall/filter/Rule` | field skipped | prio_group: volatile |
-| `firewall/filter/Rule` | field skipped | sequence: auto-numbered |
 | `firewall/filter/Rule` | field skipped | sort_order: volatile |
 | `firewall/npt/Rule` | field skipped | audit: read-only audit metadata |
 | `firewall/npt/Rule` | field skipped | prio_group: volatile |
-| `firewall/npt/Rule` | field skipped | sequence: auto-numbered |
 | `firewall/npt/Rule` | field skipped | sort_order: volatile |
 | `firewall/one_to_one/Rule` | field skipped | audit: read-only audit metadata |
 | `firewall/one_to_one/Rule` | field skipped | prio_group: volatile |
-| `firewall/one_to_one/Rule` | field skipped | sequence: auto-numbered |
 | `firewall/one_to_one/Rule` | field skipped | sort_order: volatile |
 | `firewall/source_nat/Rule` | field skipped | audit: read-only audit metadata |
 | `firewall/source_nat/Rule` | field skipped | prio_group: volatile |
-| `firewall/source_nat/Rule` | field skipped | sequence: auto-numbered |
 | `firewall/source_nat/Rule` | field skipped | sort_order: volatile |
 | `freeradius/client/Client` | skipped | could not read the model path from the controller |
 | `freeradius/dhcp/Dhcp` | note | no natural key: the module requires `match` |
@@ -364,20 +355,15 @@
 | `interfaces/gif_settings/Item` | field skipped | local-addr: volatile |
 | `interfaces/gre_settings/IfOptions` | skipped | no search/add/set/del endpoint |
 | `interfaces/gre_settings/Item` | field skipped | local-addr: volatile |
-| `interfaces/loopback_settings/Item` | field skipped | deviceId: auto-numbered |
 | `interfaces/neighbor_settings/Item` | field skipped | origin: volatile |
-| `interfaces/tap_settings/Item` | field skipped | deviceId: auto-numbered |
 | `interfaces/tap_settings/Item` | field skipped | deviceName: volatile |
 | `interfaces/vip_settings/Item` | field skipped | address: volatile |
 | `interfaces/vip_settings/Item` | field skipped | vhid_txt: volatile |
 | `interfaces/vip_settings/UnusedVhid` | skipped | no search/add/set/del endpoint |
-| `interfaces/vxlan_settings/Item` | field skipped | deviceId: auto-numbered |
 | `ipsec/connections/Connection` | field skipped | local_ts: volatile |
 | `ipsec/connections/Connection` | field skipped | remote_ts: volatile |
 | `ipsec/manual_spd/-` | field skipped | origin: volatile |
 | `ipsec/vti/-` | field skipped | origin: volatile |
-| `kea/dhcpv4/Subnet` | field skipped | subnet_id: auto-numbered |
-| `kea/dhcpv6/Subnet` | field skipped | subnet_id: auto-numbered |
 | `monit/settings/General` | skipped | no search/add/set/del endpoint |
 | `ndpproxy/general/Alias` | note | identified by description (no natural key in the model) |
 | `nginx/settings/httprewrite` | note | identified by description (no natural key in the model) |
@@ -470,7 +456,6 @@
 | `wireguard/client/ClientBuilder` | skipped | no search/set/del endpoint |
 | `wireguard/client/ServerInfo` | skipped | no search/add/set/del endpoint |
 | `wireguard/server/Server` | field skipped | cnfFilename: volatile |
-| `wireguard/server/Server` | field skipped | instance: auto-numbered |
 | `wireguard/server/Server` | field skipped | interface: volatile |
 | `wireguard/server/Server` | field skipped | statFilename: volatile |
 | `wol/wol/Host` | note | identified by descr (no natural key in the model) |

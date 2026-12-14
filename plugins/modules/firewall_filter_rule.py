@@ -51,6 +51,13 @@ options:
     - ''
     - if-bound
     - floating
+  sequence:
+    description:
+    - Sequence
+    - Rules are evaluated in sequence order.
+    - Assigned automatically by OPNsense when unset (1-999999); set it to control the order or number
+      explicitly.
+    type: int
   action:
     description:
     - Action
@@ -544,6 +551,10 @@ SPEC = {
         'state_policy': {
             'path': 'state-policy',
             'kind': 'select',
+        },
+        'sequence': {
+            'path': 'sequence',
+            'kind': 'int',
         },
         'action': {
             'path': 'action',

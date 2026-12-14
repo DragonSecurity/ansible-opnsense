@@ -19,6 +19,13 @@ description:
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
 options:
+  sequence:
+    description:
+    - Sequence
+    - Sort with a sequence number, e.g., for strict processing order when using the "Query DNS servers
+      sequentially" option in general settings.
+    - Assigned automatically by OPNsense when unset (1-99999); set it to control the order or number explicitly.
+    type: int
   domain:
     description:
     - Domain
@@ -115,6 +122,10 @@ SPEC = {
     'key': ['domain', 'ip'],
     'apply': 'dnsmasq/service/reconfigure',
     'fields': {
+        'sequence': {
+            'path': 'sequence',
+            'kind': 'int',
+        },
         'domain': {
             'path': 'domain',
             'kind': 'str',

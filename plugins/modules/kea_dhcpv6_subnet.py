@@ -19,6 +19,13 @@ description:
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
 options:
+  subnet_id:
+    description:
+    - Subnet ID
+    - ID used to identify this subnet and its leases in the running configuration.
+    - Assigned automatically by OPNsense when unset (1-4294967294); set it to control the order or number
+      explicitly.
+    type: int
   subnet:
     description:
     - Subnet
@@ -207,7 +214,7 @@ options:
     type: list
     elements: str
     default:
-    - subnet
+    - subnet_id
   reload:
     description:
     - Apply the change to the running system.
@@ -228,7 +235,7 @@ author:
 EXAMPLES = r"""
 - name: Ensure Kea subnet exists
   dragonsecurity.opnsense.kea_dhcpv6_subnet:
-    subnet: example
+    subnet_id: 1
 """
 
 RETURN = r"""
@@ -244,9 +251,13 @@ SPEC = {
     'controller': 'kea/dhcpv6',
     'item': 'Subnet',
     'root': 'subnet6',
-    'key': ['subnet'],
+    'key': ['subnet_id'],
     'apply': 'kea/service/reconfigure',
     'fields': {
+        'subnet_id': {
+            'path': 'subnet_id',
+            'kind': 'int',
+        },
         'subnet': {
             'path': 'subnet',
             'kind': 'str',

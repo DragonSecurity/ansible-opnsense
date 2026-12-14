@@ -26,6 +26,12 @@ options:
     - Required by OPNsense when creating.
     - 'OPNsense default: C(1).'
     type: bool
+  zoneid:
+    description:
+    - Zone number
+    - Internal number used for this zone
+    - Assigned automatically by OPNsense when unset (0-19); set it to control the order or number explicitly.
+    type: int
   interfaces:
     description:
     - Interfaces
@@ -221,6 +227,10 @@ SPEC = {
         'enabled': {
             'path': 'enabled',
             'kind': 'bool',
+        },
+        'zoneid': {
+            'path': 'zoneid',
+            'kind': 'int',
         },
         'interfaces': {
             'path': 'interfaces',
