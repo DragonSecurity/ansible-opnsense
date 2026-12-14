@@ -33,6 +33,13 @@ options:
     - Required by OPNsense when creating.
     - 'OPNsense default: C(0).'
     type: bool
+  sequence:
+    description:
+    - Sequence
+    - Rules are evaluated in sequence order.
+    - Assigned automatically by OPNsense when unset (1-999999); set it to control the order or number
+      explicitly.
+    type: int
   interface:
     description:
     - Interface
@@ -170,6 +177,10 @@ SPEC = {
         'log': {
             'path': 'log',
             'kind': 'bool',
+        },
+        'sequence': {
+            'path': 'sequence',
+            'kind': 'int',
         },
         'interface': {
             'path': 'interface',

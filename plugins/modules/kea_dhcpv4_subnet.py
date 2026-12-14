@@ -59,6 +59,13 @@ options:
     - Match Data
     - Data to match against the selected DHCP option.
     type: str
+  subnet_id:
+    description:
+    - Subnet ID
+    - ID used to identify this subnet and its leases in the running configuration.
+    - Assigned automatically by OPNsense when unset (1-4294967294); set it to control the order or number
+      explicitly.
+    type: int
   subnet:
     description:
     - Subnet
@@ -301,7 +308,7 @@ options:
     type: list
     elements: str
     default:
-    - subnet
+    - subnet_id
   reload:
     description:
     - Apply the change to the running system.
@@ -322,7 +329,7 @@ author:
 EXAMPLES = r"""
 - name: Ensure Kea subnet exists
   dragonsecurity.opnsense.kea_dhcpv4_subnet:
-    subnet: example
+    subnet_id: 1
 """
 
 RETURN = r"""
@@ -338,7 +345,7 @@ SPEC = {
     'controller': 'kea/dhcpv4',
     'item': 'Subnet',
     'root': 'subnet4',
-    'key': ['subnet'],
+    'key': ['subnet_id'],
     'apply': 'kea/service/reconfigure',
     'fields': {
         'interface': {
@@ -356,6 +363,10 @@ SPEC = {
         'match_data': {
             'path': 'match_data',
             'kind': 'str',
+        },
+        'subnet_id': {
+            'path': 'subnet_id',
+            'kind': 'int',
         },
         'subnet': {
             'path': 'subnet',

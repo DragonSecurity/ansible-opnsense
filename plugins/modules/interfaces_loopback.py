@@ -19,6 +19,11 @@ description:
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
 options:
+  device_id:
+    description:
+    - Device ID
+    - Assigned automatically by OPNsense when unset; set it to control the order or number explicitly.
+    type: int
   description:
     description:
     - Description
@@ -79,6 +84,10 @@ SPEC = {
     'key': ['description'],
     'apply': 'interfaces/loopback_settings/reconfigure',
     'fields': {
+        'device_id': {
+            'path': 'deviceId',
+            'kind': 'int',
+        },
         'description': {
             'path': 'description',
             'kind': 'str',

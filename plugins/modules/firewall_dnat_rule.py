@@ -19,6 +19,13 @@ description:
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
 options:
+  sequence:
+    description:
+    - Sequence
+    - Rules are evaluated in sequence order.
+    - Assigned automatically by OPNsense when unset (1-999999); set it to control the order or number
+      explicitly.
+    type: int
   disabled:
     description:
     - Disabled
@@ -226,6 +233,10 @@ SPEC = {
     'key': ['descr'],
     'apply': 'firewall/d_nat/apply',
     'fields': {
+        'sequence': {
+            'path': 'sequence',
+            'kind': 'int',
+        },
         'disabled': {
             'path': 'disabled',
             'kind': 'bool',

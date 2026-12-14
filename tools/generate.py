@@ -253,7 +253,9 @@ def field_kind(src: Source, el, overrides: dict, module_dir: str = '') -> dict:
     if 'ArrayField' in chain:
         raise Skip('nested ArrayField')
     if 'AutoNumberField' in chain:
-        raise Skip('auto-numbered')
+        # Assigned by OPNsense when left empty, but settable: rule `sequence`
+        # is how rules are ordered, so it must not be hidden.
+        return {'kind': 'int', 'auto': True}
     if 'BooleanField' in chain:
         return {'kind': 'bool'}
     if 'IntegerField' in chain:
@@ -454,6 +456,7 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
             f['secret'] = True
         if f.get('secret') or (SENSITIVE.search(opt) and not NOT_SENSITIVE.search(opt)):
             f['sensitive'] = True
+        auto = f.pop('auto', False)
         fields[opt] = f
         ch = static_choices(el)
         if ch and info['kind'] in ('select', 'multiselect'):
@@ -466,10 +469,15 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
             if uk:
                 key = [snake(k) for k in uk]
         desc = [d for d in (form.get('label'), form.get('help')) if d]
-        if (el.findtext('Required') or '').strip().upper() == 'Y':
+        if auto:
+            lo, hi = el.findtext('MinimumValue'), el.findtext('MaximumValue')
+            span = f' ({lo.strip()}-{hi.strip()})' if lo and hi else ''
+            desc.append(f'Assigned automatically by OPNsense when unset{span}; set it to control '
+                        'the order or number explicitly.')
+        elif (el.findtext('Required') or '').strip().upper() == 'Y':
             desc.append('Required by OPNsense when creating.')
         default = el.findtext('Default')
-        if default is not None and default.strip() != '':
+        if not auto and default is not None and default.strip() != '':
             key_defaults[opt] = default.strip()
             desc.append(fmt_default(default.strip()))
         docs[opt] = desc or [f'Model field C({api}).']
@@ -608,6 +616,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
                      for i, p in enumerate(parts)]
             opt = '.'.join(parts)
             f = {'path': api, **info}
+            f.pop('auto', None)
             form = forms.get(f'{root}.{api}') or forms.get(api) or {}
             if form.get('type') == 'password':
                 f['secret'] = True

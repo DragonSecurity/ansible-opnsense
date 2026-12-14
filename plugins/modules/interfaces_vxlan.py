@@ -19,6 +19,11 @@ description:
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
 options:
+  device_id:
+    description:
+    - Device ID
+    - Assigned automatically by OPNsense when unset; set it to control the order or number explicitly.
+    type: int
   vxlanid:
     description:
     - VNI
@@ -119,6 +124,10 @@ SPEC = {
     'key': ['vxlanid'],
     'apply': 'interfaces/vxlan_settings/reconfigure',
     'fields': {
+        'device_id': {
+            'path': 'deviceId',
+            'kind': 'int',
+        },
         'vxlanid': {
             'path': 'vxlanid',
             'kind': 'int',

@@ -32,6 +32,12 @@ options:
     - Set the name for this instance.
     - Required by OPNsense when creating.
     type: str
+  instance:
+    description:
+    - Instance
+    - This is the instance number to give the WireGuard device a unique name (wgX).
+    - Assigned automatically by OPNsense when unset; set it to control the order or number explicitly.
+    type: int
   pubkey:
     description:
     - Public key
@@ -179,6 +185,10 @@ SPEC = {
         'name': {
             'path': 'name',
             'kind': 'str',
+        },
+        'instance': {
+            'path': 'instance',
+            'kind': 'int',
         },
         'pubkey': {
             'path': 'pubkey',
