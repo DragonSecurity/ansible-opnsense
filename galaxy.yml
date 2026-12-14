@@ -1,0 +1,23 @@
+namespace: dragonsecurity
+name: opnsense
+version: 0.1.0
+readme: README.md
+authors:
+  - Dragon Security (@DragonSecurity)
+description: Manage OPNsense firewalls through the OPNsense REST API.
+license:
+  - Apache-2.0
+license_file: ''
+tags:
+  - opnsense
+  - firewall
+  - networking
+dependencies: {}
+repository: https://github.com/DragonSecurity/ansible-opnsense
+build_ignore:
+  - .git
+  - .gitignore
+  - .scratch
+  - tools
+  - tests/output
+  - '*.tar.gz'

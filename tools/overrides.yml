@@ -1,0 +1,144 @@
+# Knowledge the OPNsense source does not state, applied by tools/generate.py.
+
+# Custom field classes that extend BaseField directly, so their wire format
+# cannot be derived from the class hierarchy.
+field_types:
+  AliasContentField: {kind: list, sep: "\n"}
+  JsonAuditField: {skip: read-only audit metadata}
+
+# Per resource (<module>/<controller>/<Item>, `-` for plain verbs; see docs/coverage.md):
+#   name:  module name (default derived from the endpoint)
+#   key:   options identifying an item (default: the model's UniqueConstraint,
+#          else `name`; without one the module requires `match`).
+#          Items with no natural identity (rules, jobs, ...) are keyed on their
+#          description: give each one a unique description.
+#   label: human name used in the docs
+#   skip:  reason not to generate it
+resources:
+  firewall/alias/Item:
+    name: alias
+    key: [name]
+    label: firewall aliases
+    create_defaults: {type: host, enabled: true}   # the model has no default type
+  firewall/filter/Rule:               {key: [description], label: firewall filter rules}
+  firewall/d_nat/Rule:                {name: firewall_dnat_rule, key: [descr], label: port forward (destination NAT) rules}
+  firewall/source_nat/Rule:           {key: [description], label: outbound (source NAT) rules}
+  firewall/one_to_one/Rule:           {key: [description], label: one-to-one NAT rules}
+  firewall/npt/Rule:                  {key: [description], label: NPTv6 rules}
+
+  core/tunables/Item:                 {name: tunable, key: [tunable], label: system tunables}
+  cron/settings/Job:                  {key: [description], label: cron jobs}
+  routes/routes/route:                {name: route, key: [network], label: static routes}
+  routing/settings/Gateway:           {name: gateway, label: gateways}
+  routing/group_settings/-:           {name: gateway_group, label: gateway groups}
+  syslog/settings/Destination:        {key: [description], label: remote syslog destinations}
+  diagnostics/lvtemplate/Item:        {name: diagnostics_live_view_template, label: live log view templates}
+
+  captiveportal/settings/Zone:        {key: [description], label: captive portal zones}
+  dhcrelay/settings/Relay:            {key: [interface], label: DHCP relays}
+
+  dnsmasq/settings/Boot:              {key: [description]}
+  dnsmasq/settings/Domain:            {key: [domain, ip], label: dnsmasq domain overrides}
+  dnsmasq/settings/Host:              {key: [host, domain], label: dnsmasq host overrides}
+  dnsmasq/settings/Option:            {key: [description]}
+  dnsmasq/settings/Range:             {key: [interface, start_addr], label: dnsmasq DHCP ranges}
+
+  unbound/settings/Dnsbl:             {key: [description], label: Unbound DNS blocklists}
+  unbound/settings/Forward:           {key: [domain, server, port], label: Unbound query forwarding / DNS over TLS}
+  unbound/settings/HostAlias:         {key: [hostname, domain], label: Unbound host override aliases}
+  unbound/settings/HostOverride:      {key: [hostname, domain, rr], label: Unbound host overrides}
+
+  ids/settings/Policy:                {key: [description]}
+  ids/settings/PolicyRule:            {key: [sid]}
+  ids/settings/UserRule:              {key: [description]}
+
+  ipsec/connections/Connection:       {name: ipsec_connection, key: [description], label: IPsec connections}
+  ipsec/connections/Child:            {name: ipsec_child, key: [description], label: IPsec child SAs}
+  ipsec/connections/Local:            {name: ipsec_local_auth, key: [connection, round], label: IPsec local authentication}
+  ipsec/connections/Remote:           {name: ipsec_remote_auth, key: [connection, round], label: IPsec remote authentication}
+  ipsec/manual_spd/-:                 {key: [description]}
+  ipsec/pools/-:                      {name: ipsec_pool}
+  ipsec/key_pairs/Item:               {name: ipsec_key_pair}
+  ipsec/pre_shared_keys/Item:         {name: ipsec_pre_shared_key}
+
+  interfaces/loopback_settings/Item:  {key: [description]}
+  interfaces/tap_settings/Item:       {key: [description]}
+  interfaces/neighbor_settings/Item:  {key: [ipaddress], label: static ARP/NDP entries}
+  interfaces/vip_settings/Item:
+    key: [interface, network]
+    label: virtual IPs
+    # the controller exposes subnet + subnet_bits as one combined field
+    drop_fields: [subnet, subnet_bits]
+    add_fields:
+      network: {description: 'Address with prefix length, for example C(192.0.2.1/24).'}
+  interfaces/vxlan_settings/Item:     {key: [vxlanid]}
+  interfaces/wireless_settings/Item:  {key: [descr]}
+
+  kea/dhcpv6/PdPool:                  {key: [subnet, prefix]}
+  monit/settings/Alert:               {key: [recipient]}
+
+  openvpn/instances/-:                {name: openvpn_instance, key: [description], label: OpenVPN instances}
+  openvpn/instances/StaticKey:        {name: openvpn_static_key, key: [description]}
+  openvpn/client_overwrites/-:        {name: openvpn_client_overwrite, key: [common_name], label: OpenVPN client specific overrides}
+
+  trafficshaper/settings/Pipe:        {key: [description]}
+  trafficshaper/settings/Queue:       {key: [description]}
+  trafficshaper/settings/Rule:        {key: [description]}
+
+  trust/ca/-:                         {key: [descr], label: certificate authorities}
+  trust/cert/-:                       {key: [descr], label: certificates}
+
+  wireguard/client/Client:            {name: wireguard_peer, key: [name], label: WireGuard peers}
+  wireguard/server/Server:            {name: wireguard_instance, label: WireGuard instances}
+
+# Whole-model settings pages (GET <controller>/get, POST <controller>/set),
+# keyed by controller. Diagnostics pages (ping, traceroute, packet capture),
+# the setup wizard and firmware are actions rather than configuration and are
+# left out on purpose.
+#   name:  module name
+#   label: human name for the docs
+#   apply: endpoint to POST after a change (default: detected)
+settings:
+  unbound/settings:      {name: unbound_settings, label: Unbound DNS settings}
+  dnsmasq/settings:      {name: dnsmasq_settings, label: Dnsmasq DNS/DHCP settings}
+  kea/dhcpv4:            {name: kea_dhcpv4_settings, label: Kea DHCPv4 settings}
+  kea/dhcpv6:            {name: kea_dhcpv6_settings, label: Kea DHCPv6 settings}
+  kea/ctrl_agent:        {name: kea_ctrl_agent_settings, label: Kea control agent settings}
+  kea/ddns:              {name: kea_ddns_settings, label: Kea DDNS settings}
+  ids/settings:          {name: ids_settings, label: intrusion detection settings}
+  ipsec/settings:        {name: ipsec_settings, label: IPsec settings}
+  monit/settings:        {name: monit_settings, label: Monit settings}
+  syslog/settings:       {name: syslog_settings, label: syslog settings}
+  trust/settings:        {name: trust_settings, label: trust (certificate store) settings}
+  wireguard/general:     {name: wireguard_settings, label: WireGuard settings}
+  hostdiscovery/settings: {name: hostdiscovery_settings, label: host discovery settings}
+  interfaces/settings:   {name: interfaces_settings, label: interface settings (offloading, ...)}
+  core/hasync:           {name: hasync_settings, label: high availability sync settings}
+  firewall/alias:        {name: alias_settings, label: firewall alias settings (GeoIP source)}
+
+# Module-name prefixes for plugins whose internal name is not the product name.
+name_prefixes:
+  quagga: frr
+
+# --- plugins -------------------------------------------------------------------
+plugin_resources:
+  dnscryptproxy/forward/Forward:          {key: [domain]}
+  postfix/address/Address:                {key: [from]}
+  postfix/domain/Domain:                  {key: [domainname]}
+  postfix/headerchecks/Headercheck:       {name: postfix_header_check, key: [expression]}
+  postfix/recipient/Recipient:            {key: [address]}
+  postfix/recipientbcc/Recipientbcc:      {name: postfix_recipient_bcc, key: [from]}
+  postfix/sender/Sender:                  {key: [address]}
+  postfix/senderbcc/Senderbcc:            {name: postfix_sender_bcc, key: [from]}
+  postfix/sendercanonical/Sendercanonical: {name: postfix_sender_canonical, key: [from]}
+  netsnmp/user/User:                      {key: [username]}
+  zabbixagent/settings/Alias:             {key: [key]}
+  zabbixagent/settings/Userparameter:     {name: zabbixagent_user_parameter, key: [key]}
+  freeradius/lease/Lease:                 {key: [mac]}
+  quagga/ospf6settings/Interface:         {key: [interfacename]}
+  quagga/ospfsettings/Interface:          {key: [interfacename]}
+  quagga/ospfsettings/Network:            {key: [ipaddr, netmask]}
+  quagga/static/Route:                    {key: [network, gateway]}
+  tor/general/hidservauth:                {name: tor_hidden_service_auth, key: [onion_service]}
+  nginx/settings/cachePath:               {key: [path]}
+  nginx/settings/credential:              {key: [username]}
