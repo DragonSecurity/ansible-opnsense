@@ -14,7 +14,7 @@ version_added: 0.1.0
 description:
 - Manage the settings of C(maltrail/server) through the OPNsense API (C(maltrail/server/get) and C(maltrail/server/set)).
 - Only the options you set are compared and written; everything else keeps its value.
-- Changes are applied with C(maltrail/service/reconfigure) unless O(reload=false).
+- Changes are applied with C(maltrail/serverservice/reconfigure) unless O(reload=false).
 - Generated from the OPNsense 26.7.11 source.
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
@@ -94,7 +94,7 @@ SPEC = {
     'kind': 'settings',
     'controller': 'maltrail/server',
     'root': 'server',
-    'apply': 'maltrail/service/reconfigure',
+    'apply': 'maltrail/serverservice/reconfigure',
     'fields': {
         'enabled': {
             'path': 'enabled',

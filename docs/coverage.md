@@ -153,7 +153,7 @@
 | `kea_dhcpv6_subnet` | `kea/dhcpv6/*Subnet` | subnet | `kea/service/reconfigure` |
 | `lldpd_settings` | `lldpd/general/get+set` | _settings_ | `lldpd/service/reconfigure` |
 | `maltrail_sensor_settings` | `maltrail/sensor/get+set` | _settings_ | `maltrail/service/reconfigure` |
-| `maltrail_server_settings` | `maltrail/server/get+set` | _settings_ | `maltrail/service/reconfigure` |
+| `maltrail_server_settings` | `maltrail/server/get+set` | _settings_ | `maltrail/serverservice/reconfigure` |
 | `maltrail_settings` | `maltrail/general/get+set` | _settings_ | `maltrail/service/reconfigure` |
 | `mdnsrepeater_settings` | `mdnsrepeater/settings/get+set` | _settings_ | `mdnsrepeater/service/reconfigure` |
 | `monit_alert` | `monit/settings/*Alert` | recipient | `monit/service/reconfigure` |
@@ -231,7 +231,7 @@
 | `redis_settings` | `redis/settings/get+set` | _settings_ | `redis/service/reconfigure` |
 | `route` | `routes/routes/*route` | network | `routes/routes/reconfigure` |
 | `rspamd_settings` | `rspamd/settings/get+set` | _settings_ | `rspamd/service/reconfigure` |
-| `shadowsocks_local_settings` | `shadowsocks/local/get+set` | _settings_ | `shadowsocks/service/reconfigure` |
+| `shadowsocks_local_settings` | `shadowsocks/local/get+set` | _settings_ | `shadowsocks/localservice/reconfigure` |
 | `shadowsocks_settings` | `shadowsocks/general/get+set` | _settings_ | `shadowsocks/service/reconfigure` |
 | `stunnel_services` | `stunnel/services/*Item` | description | `stunnel/service/reconfigure` |
 | `stunnel_services_settings` | `stunnel/services/get+set` | _settings_ | `stunnel/service/reconfigure` |

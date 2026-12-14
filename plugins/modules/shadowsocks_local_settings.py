@@ -14,7 +14,7 @@ version_added: 0.1.0
 description:
 - Manage the settings of C(shadowsocks/local) through the OPNsense API (C(shadowsocks/local/get) and C(shadowsocks/local/set)).
 - Only the options you set are compared and written; everything else keeps its value.
-- Changes are applied with C(shadowsocks/service/reconfigure) unless O(reload=false).
+- Changes are applied with C(shadowsocks/localservice/reconfigure) unless O(reload=false).
 - Generated from the OPNsense 26.7.11 source.
 extends_documentation_fragment:
 - dragonsecurity.opnsense.api
@@ -100,7 +100,7 @@ SPEC = {
     'kind': 'settings',
     'controller': 'shadowsocks/local',
     'root': 'local',
-    'apply': 'shadowsocks/service/reconfigure',
+    'apply': 'shadowsocks/localservice/reconfigure',
     'fields': {
         'enabled': {
             'path': 'enabled',

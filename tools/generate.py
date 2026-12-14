@@ -143,14 +143,14 @@ class Source:
         self.field_parent_local = {}  # (module dir, class) -> parent class
         self.field_defaults = {}  # field type class -> {'AsList': bool, 'sep': str}
         for app in self.app_roots:
-            for php in app.glob('controllers/OPNsense/*/Api/*.php'):
+            for php in sorted(app.glob('controllers/OPNsense/*/Api/*.php')):
                 cls = PhpClass(php)
                 self.controllers.append(cls)
                 self.by_name.setdefault(cls.name, []).append(cls)
-            for php in app.glob('controllers/OPNsense/Base/*.php'):
+            for php in sorted(app.glob('controllers/OPNsense/Base/*.php')):
                 cls = PhpClass(php)
                 self.by_name.setdefault(cls.name, []).append(cls)
-            for php in app.glob('models/**/FieldTypes/*.php'):
+            for php in sorted(app.glob('models/**/FieldTypes/*.php')):
                 text = php.read_text(encoding='utf-8', errors='replace')
                 classes = re.findall(r'^(?:abstract\s+|final\s+)?class\s+(\w+)\s+extends\s+([\w\\]+)', text, re.M)
                 owner = php.parent.parent.name  # models/OPNsense/<Module>/FieldTypes
@@ -323,24 +323,28 @@ def find_base_call(body: str, fn: str):
 
 
 def detect_apply(src, cls, chain, ctrl_url, module_dir):
-    apply = None
+    """Endpoint that applies this controller's saved configuration, or None."""
     if 'reconfigureAction' in cls.methods or any('reconfigureAction' in c.methods for c in chain[:-1]
                                                  if c.namespace != 'OPNsense\\Base'):
-        apply = f'{ctrl_url}/reconfigure'
-    elif any('applyAction' in c.methods for c in chain if c.namespace != 'OPNsense\\Base'):
-        apply = f'{ctrl_url}/apply'
-    else:
-        for other in src.controllers:
-            if other.path.parent == cls.path.parent and \
-                    'ApiMutableServiceControllerBase' in {c.name for c in src.chain(other)}:
-                apply = f'{module_dir.lower()}/{snake(other.name[:-len("Controller")])}/reconfigure'
-                break
-        else:
-            svc = [o for o in src.controllers if o.path.parent == cls.path.parent
-                   and o.name == 'ServiceController' and 'reconfigureAction' in o.methods]
-            if svc:
-                apply = f'{module_dir.lower()}/service/reconfigure'
-
+        return f'{ctrl_url}/reconfigure'
+    if any('applyAction' in c.methods for c in chain if c.namespace != 'OPNsense\\Base'):
+        return f'{ctrl_url}/apply'
+    siblings = [o for o in src.controllers if o.path.parent == cls.path.parent and o is not cls]
+    services = [o for o in siblings
+                if 'ApiMutableServiceControllerBase' in {c.name for c in src.chain(o)}
+                or (o.name == 'ServiceController' and 'reconfigureAction' in o.methods)]
+    if not services:
+        return None
+    # A module can have several services (shadowsocks: Service and Localservice).
+    # Prefer the one named after this controller, then the module's main
+    # ServiceController; never whatever the filesystem happened to list first.
+    own = cls.name[:-len('Controller')].lower()
+    services.sort(key=lambda o: (
+        not (own and o.name.lower().startswith(own) and o.name != cls.name),
+        o.name != 'ServiceController',
+        o.name,
+    ))
+    apply = f'{module_dir.lower()}/{snake(services[0].name[:-len("Controller")])}/reconfigure'
     return apply
 
 
