@@ -18,6 +18,32 @@ out and why.
 | Plugins (HAProxy, ACME, FRR, Nginx, Caddy, Tailscale, Postfix, ... items and settings) | 176 |
 | Hand-written: `plugin` (install/remove plugins), `ping` (connection check), `reload` (apply as a handler) | 3 |
 
+## Installation
+
+Releases are published on
+[GitHub Releases](https://github.com/DragonSecurity/ansible-opnsense/releases),
+not on Ansible Galaxy. Pin a version in `requirements.yml`:
+
+```yaml
+collections:
+  - name: https://github.com/DragonSecurity/ansible-opnsense/releases/download/v0.1.0/dragonsecurity-opnsense-0.1.0.tar.gz
+    type: url
+```
+
+```sh
+ansible-galaxy collection install -r requirements.yml
+```
+
+Or straight from a tag, which builds the collection from the repository:
+
+```sh
+ansible-galaxy collection install 'git+https://github.com/DragonSecurity/ansible-opnsense.git,v0.1.0'
+```
+
+A release is cut by pushing a `vX.Y.Z` tag that matches `version` in
+`galaxy.yml`, on a commit already on `main`; `.github/workflows/release.yml`
+builds the collection and attaches it to the release.
+
 ## Connection options
 
 Every module takes the same connection options. Set them once with the

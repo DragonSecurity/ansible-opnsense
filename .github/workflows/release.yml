@@ -1,0 +1,108 @@
+name: Release
+
+# Publishes a GitHub release with the built collection for a version tag.
+# Nothing is published to Ansible Galaxy.
+on:
+  push:
+    tags: ["v*"]
+  # For a tag pushed before this workflow existed, or a release that failed.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing version tag to release, for example v0.1.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write # create the release and upload its assets
+    env:
+      # Passed through env, never interpolated into a script: a dispatch input
+      # is user-supplied text.
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Tag is a version tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a vX.Y.Z tag"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0 # main's history, for the ancestry check
+          persist-credentials: false
+
+      - name: Tag matches galaxy.yml and is on main
+        run: |
+          version=$(sed -n 's/^version:[[:space:]]*//p' galaxy.yml | tr -d "\"' ")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match galaxy.yml version $version"
+            exit 1
+          fi
+          # Merges are squash or rebase, so a tag cut on a branch points at a
+          # commit main never contains. Releasing it would publish code that
+          # was never merged.
+          if ! git merge-base --is-ancestor "$TAG^{commit}" origin/main; then
+            echo "::error::$TAG is not on main: tag the merge commit, not the branch"
+            exit 1
+          fi
+
+      - name: No release for this tag yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::release $TAG already exists; versions are not re-cut"
+            exit 1
+          fi
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Build the collection
+        run: |
+          python -m pip install --disable-pip-version-check "ansible-core~=2.22.0"
+          ansible-galaxy collection build --output-path dist
+          cd dist && sha256sum ./*.tar.gz > SHA256SUMS && cat SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          artifact="dragonsecurity-opnsense-${version}.tar.gz"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${artifact}"
+          {
+            git for-each-ref "refs/tags/$TAG" --format='%(contents)'
+            echo
+            echo "## Install"
+            echo
+            echo '```sh'
+            echo "ansible-galaxy collection install ${url}"
+            echo '```'
+            echo
+            echo 'or in `requirements.yml`:'
+            echo
+            echo '```yaml'
+            echo 'collections:'
+            echo "  - name: ${url}"
+            echo '    type: url'
+            echo '```'
+            echo
+            echo 'Requires ansible-core 2.20 or later. `SHA256SUMS` holds the artifact checksum.'
+          } > notes.md
+          gh release create "$TAG" dist/*.tar.gz dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "dragonsecurity.opnsense ${version}" --notes-file notes.md
