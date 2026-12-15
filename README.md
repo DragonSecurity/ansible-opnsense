@@ -20,10 +20,27 @@ out and why.
 
 ## Installation
 
-Releases are published on
+Releases are tagged `vX.Y.Z` and published on
 [GitHub Releases](https://github.com/DragonSecurity/ansible-opnsense/releases),
-not on Ansible Galaxy. Each release's notes carry the exact `requirements.yml`
-entry to pin it; the form is:
+not on Ansible Galaxy. Pin a release in `requirements.yml`:
+
+```yaml
+collections:
+  - name: https://github.com/DragonSecurity/ansible-opnsense.git
+    type: git
+    version: v0.3.0  # x-release-please-version
+```
+
+```sh
+ansible-galaxy collection install -r requirements.yml
+```
+
+`version` is the release tag, so it keeps its leading `v`. This builds the
+collection from the tag on the controller and needs `git` there.
+
+To install the exact artifact the release workflow built instead (no `git`
+needed, and `SHA256SUMS` alongside to verify it), use the release tarball;
+each release's notes give the exact entry:
 
 ```yaml
 collections:
@@ -31,15 +48,8 @@ collections:
     type: url
 ```
 
-```sh
-ansible-galaxy collection install -r requirements.yml
-```
-
-Or straight from a tag, which builds the collection from the repository:
-
-```sh
-ansible-galaxy collection install 'git+https://github.com/DragonSecurity/ansible-opnsense.git,v0.3.0'  # x-release-please-version
-```
+`requirements.yml` is not templated, so the version cannot be written once and
+spliced into that URL.
 
 Releases are made by [release-please](https://github.com/googleapis/release-please):
 it keeps a `chore(release): X.Y.Z` pull request open, built from the conventional
