@@ -66,6 +66,24 @@ def read_credential_file(path: str) -> tuple[str, str]:
     return values['key'], values['secret']
 
 
+def error_text(body: str) -> str:
+    """OPNsense's own message from an error response, else the body itself.
+
+    Refusals such as deleting an alias that a rule still uses come back as
+    HTTP 500 with {"errorMessage": "Cannot delete alias X. Currently in use
+    by [...]"}: show that sentence, not the JSON around it.
+    """
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return body[:500]
+    if isinstance(data, dict):
+        for key in ('errorMessage', 'message'):
+            if isinstance(data.get(key), str) and data[key].strip():
+                return ' '.join(data[key].split())
+    return body[:500]
+
+
 class OPNsenseClient:
     def __init__(self, module):
         self.module = module
@@ -132,9 +150,10 @@ class OPNsenseClient:
         except HTTPError as err:
             detail = ''
             try:
-                detail = err.read().decode('utf-8', 'replace')[:500]
+                detail = err.read().decode('utf-8', 'replace')[:2000]
             except Exception:  # pylint: disable=broad-except
                 pass
+            detail = error_text(detail)
             hint = {
                 401: ' (check the API key/secret)',
                 403: ' (the API user lacks the privilege for this page)',
