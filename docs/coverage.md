@@ -1,6 +1,6 @@
 # Coverage (OPNsense 26.7.11)
 
-270 modules generated. Hand-written: ping, plugin, reload.
+270 modules generated. Hand-written: item_info, ping, plugin, reload.
 
 | Module | Endpoint | Identified by | Applied with |
 |---|---|---|---|

@@ -29,7 +29,7 @@ from pathlib import Path
 import yaml
 
 COLLECTION = Path(__file__).resolve().parent.parent
-HAND_WRITTEN = ['ping', 'plugin', 'reload']
+HAND_WRITTEN = ['item_info', 'ping', 'plugin', 'reload']
 ANSIBLE_INTERNAL = {'message', 'syslog_facility'}  # rejected as option names at any depth
 RESERVED = ANSIBLE_INTERNAL | {
     'firewall', 'api_port', 'api_key', 'api_secret', 'api_credential_file', 'ssl_verify',
@@ -923,6 +923,15 @@ def main():
         '# Module name -> endpoint that applies its changes (used by the reload module).\n\n'
         'from __future__ import annotations\n\n'
         f'TARGETS = {pyrepr(dict(sorted(targets.items())))}\n', encoding='utf-8')
+    catalog = {res['name']: {k: v for k, v in res['spec'].items() if k != 'choices'}
+               for res in found if res['spec'].get('kind') != 'settings'}
+    (COLLECTION / 'plugins' / 'module_utils' / 'catalog.py').write_text(
+        '# -*- coding: utf-8 -*-\n'
+        f'{GENERATED_MARK} from OPNsense {args.version}. Do not edit.\n'
+        '# SPDX-License-Identifier: Apache-2.0\n'
+        '# Item module name -> its SPEC (without choices), for item_info.\n\n'
+        'from __future__ import annotations\n\n'
+        f'CATALOG = {pyrepr(dict(sorted(catalog.items())))}\n', encoding='utf-8')
     sanity = COLLECTION / 'tests' / 'sanity'
     sanity.mkdir(parents=True, exist_ok=True)
     modules = sorted(HAND_WRITTEN + list(names))

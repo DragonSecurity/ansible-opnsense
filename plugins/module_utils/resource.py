@@ -32,12 +32,23 @@ with `relation` the diff shows display text instead of uuids.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.api import (
     OPNsenseClient,
     OPNsenseError,
 )
+
+
+class ItemNotFound(OPNsenseError):
+    """get<Item> has no item for this id.
+
+    Search results can include rows that are not stored items: for filter rules
+    26.7 lists its automatic rules (default deny, anti-lockout, ...) with
+    pseudo-uuids, and get<Item> answers those with an empty list.
+    """
+
 
 LIST_KINDS = ('list', 'multiselect')
 OPTION_KINDS = ('select', 'multiselect')
@@ -183,9 +194,9 @@ class ModelResource:
     def read(self, uuid: str | None = None) -> dict:
         """Read one item (or, without uuid, the blank template)."""
         data = self.client.get(self._path('get'), *([uuid] if uuid else []))
-        item = data.get(self.spec.root) if self.spec.root else data
+        item = data.get(self.spec.root) if isinstance(data, dict) and self.spec.root else data
         if not isinstance(item, dict) or not item:
-            raise OPNsenseError(f"{self._path('get')}{'/' + uuid if uuid else ''} returned no item")
+            raise ItemNotFound(f"{self._path('get')}{'/' + uuid if uuid else ''} returned no item")
         current = {}
         for opt, f in self.spec.fields.items():
             value, options = from_api(f, dig(item, f.path))
@@ -223,7 +234,10 @@ class ModelResource:
 
         found = []
         for row in filter(row_may_match, rows):
-            current = self.read(row['uuid'])
+            try:
+                current = self.read(row['uuid'])
+            except ItemNotFound:
+                continue  # not a stored item (e.g. an automatic filter rule)
             if all(equal(self.spec.fields[o], current.get(o), v) for o, v in want.items()):
                 found.append((row['uuid'], current))
         if len(found) > 1:
@@ -420,3 +434,54 @@ class SettingsResource(ModelResource):
                 resp = self.client.post(f'{self.spec.controller}/set', data={self.spec.root: payload})
                 self._check(resp, 'set')
         return self._finish(reload)
+
+
+_UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
+
+
+def _plain(f: Field, value):
+    """int/float fields as numbers, as a person would write them in YAML."""
+    if f.kind in ('int', 'float') and isinstance(value, str) and value != '':
+        try:
+            number = float(value)
+        except ValueError:
+            return value
+        return int(number) if f.kind == 'int' or number.is_integer() else number
+    return value
+
+
+def list_items(resource: ModelResource, omit_defaults: bool = True,
+               include_sensitive: bool = False, include_system: bool = False) -> list:
+    """Every item of a resource, as option dicts the module itself accepts.
+
+    Relations are given by the related item's name and option fields by key,
+    so an entry can be fed straight back to the module. With omit_defaults,
+    values equal to a blank item's (OPNsense's defaults) are left out; key
+    options are always kept. Sensitive and write-only values are never
+    returned unless include_sensitive. Items OPNsense itself maintains, whose id
+    is not a uuid (built-in aliases such as bogons or __lan_network), are left
+    out unless include_system.
+    """
+    spec = resource.spec
+    template = resource.read()  # blank item: OPNsense's defaults and all option lists
+    rows = resource.client.post(resource._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
+    items = []
+    for row in rows:
+        if not include_system and not _UUID.match(str(row.get('uuid', ''))):
+            continue
+        try:
+            current = resource.read(row['uuid'])
+        except ItemNotFound:
+            continue  # not a stored item (e.g. an automatic filter rule)
+        entry = {}
+        # identifying options first, then the rest in model order
+        for opt, f in sorted(spec.fields.items(), key=lambda kv: kv[0] not in spec.key):
+            if (f.secret or f.sensitive) and not include_sensitive:
+                continue
+            value = current.get(opt)
+            if opt not in spec.key and omit_defaults and equal(f, template.get(opt), value):
+                continue
+            entry[opt] = resource._display(opt, value) if f.relation else _plain(f, value)
+        entry['uuid'] = row['uuid']
+        items.append(entry)
+    return items
