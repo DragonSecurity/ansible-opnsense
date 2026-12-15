@@ -38,7 +38,7 @@ ansible-galaxy collection install -r requirements.yml
 Or straight from a tag, which builds the collection from the repository:
 
 ```sh
-ansible-galaxy collection install 'git+https://github.com/DragonSecurity/ansible-opnsense.git,v0.2.0'  # x-release-please-version
+ansible-galaxy collection install 'git+https://github.com/DragonSecurity/ansible-opnsense.git,v0.3.0'  # x-release-please-version
 ```
 
 Releases are made by [release-please](https://github.com/googleapis/release-please):
