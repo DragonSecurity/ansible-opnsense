@@ -132,6 +132,7 @@ plugins/modules/ipsec_pre_shared_key.py validate-modules:missing-gplv3-license #
 plugins/modules/ipsec_remote_auth.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/ipsec_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/ipsec_vti.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
+plugins/modules/item_info.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/kea_ctrl_agent_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/kea_ddns_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/kea_dhcpv4_option.py validate-modules:missing-gplv3-license # Apache-2.0 licensed

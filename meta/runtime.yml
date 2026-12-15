@@ -138,6 +138,7 @@ action_groups:
   - ipsec_remote_auth
   - ipsec_settings
   - ipsec_vti
+  - item_info
   - kea_ctrl_agent_settings
   - kea_ddns_settings
   - kea_dhcpv4_option

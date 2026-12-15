@@ -22,8 +22,10 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource i
     ResourceSpec,
     SettingsResource,
     from_api,
+    list_items,
 )
 
+UUID0 = '00000000-0000-4000-8000-000000000000'
 CATEGORIES = {'c-uuid-1': 'web', 'c-uuid-2': 'dns'}
 INTERFACES = {'lan': 'LAN', 'wan': 'WAN'}
 LEVELS = ['low', 'mid', 'high']  # keys 0..2 -> serialised as a JSON array
@@ -58,6 +60,7 @@ class FakeClient:
         self.items = {}
         self.settings = {'general': {'port': '53', 'mode': 'x'}}
         self.calls = []
+        self.automatic = set()  # search rows get<Item> cannot return
 
     def _render(self, raw: dict) -> dict:
         level = raw.get('level', '')
@@ -78,6 +81,8 @@ class FakeClient:
         if path == 'test/settings/get':
             return {'testmodel': copy.deepcopy(self.settings)}
         if args:
+            if args[0] in self.automatic:
+                return []
             return {'thing': self._render(self.items[args[0]])}
         return {'thing': self._render({})}
 
@@ -85,12 +90,13 @@ class FakeClient:
         self.calls.append(('POST', path, args, copy.deepcopy(data)))
         verb = path.rsplit('/', 1)[1]
         if verb == 'searchItem':
-            return {'rows': [{'uuid': u, 'name': i.get('name'), 'kind': 'display text'}
-                             for u, i in self.items.items()]}
+            rows = [{'uuid': u, 'name': i.get('name'), 'kind': 'display text'}
+                    for u, i in self.items.items()]
+            return {'rows': rows + [{'uuid': u, 'name': 't1'} for u in self.automatic]}
         if verb == 'addItem':
             if data['thing'].get('name') == 'invalid':
                 return {'result': 'failed', 'validations': {'thing.name': 'bad name'}}
-            uuid = f'uuid-{len(self.items)}'
+            uuid = f'00000000-0000-4000-8000-{len(self.items):012d}'
             self.items[uuid] = data['thing']
             return {'result': 'saved', 'uuid': uuid}
         if verb == 'setItem':
@@ -152,8 +158,8 @@ def test_free_form_list_splits_on_separator():
 
 def test_create_sends_defaults_and_maps_display_names(client):
     r = ensure(client, name='t1', hosts=['10.0.0.1'], interface=['LAN'], categories=['web'], port=8080)
-    assert r['changed'] and r['uuid'] == 'uuid-0'
-    assert client.items['uuid-0'] == {
+    assert r['changed'] and r['uuid'] == UUID0
+    assert client.items[UUID0] == {
         'name': 't1', 'enabled': '1', 'hosts': '10.0.0.1', 'interface': 'lan',
         'categories': 'c-uuid-1', 'opts': {'port': '8080'},
     }
@@ -208,7 +214,7 @@ def test_delete_and_absent_again(client):
 
 def test_write_only_secret_sent_on_create_only(client):
     ensure(client, name='t1', password='s3cret')
-    assert client.items['uuid-0']['password'] == 's3cret'
+    assert client.items[UUID0]['password'] == 's3cret'
     r = ensure(client, name='t1', password='other')
     assert not r['changed']  # on_create: not compared, not sent
     r = ensure(client, name='t1', password='other', update_secrets='always')
@@ -262,3 +268,24 @@ def test_settings_check_mode(client):
     r = settings(client, check=True, general={'mode': 'y'})
     assert r['changed'] and r['diff']['after'] == {'general.mode': 'y'}
     assert client.settings['general']['mode'] == 'x'
+
+
+# --- rows that are not stored items --------------------------------------------
+
+def test_lookup_skips_rows_get_cannot_return(client):
+    client.automatic.add('auto-1')  # same name as the managed item, like 26.7's automatic rules
+    assert ensure(client, name='t1')['changed']
+    assert not ensure(client, name='t1')['changed']
+
+
+def test_list_items_in_module_form(client):
+    client.automatic.add('auto-1')
+    ensure(client, name='t1', hosts=['10.0.0.1'], categories=['web'], password='s3cret', port=8080)
+    client.items['bogons'] = {'name': 'bogons'}  # built-in item: id is not a uuid
+    module = FakeModule()
+    entries = list_items(ModelResource(module, SPEC, client))
+    assert entries == [{'name': 't1', 'kind': 'a', 'enabled': True, 'hosts': ['10.0.0.1'],
+                        'categories': ['web'], 'port': 8080, 'uuid': UUID0}]
+    assert [e['name'] for e in list_items(ModelResource(module, SPEC, client), include_system=True)] == ['t1', 'bogons']
+    full = list_items(ModelResource(module, SPEC, client), omit_defaults=False)
+    assert 'password' not in full[0] and 'level' in full[0]

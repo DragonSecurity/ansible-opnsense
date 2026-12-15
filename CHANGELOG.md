@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `item_info`: lists every item of any item module (aliases, filter rules, host
+  overrides, ...) in that module's own option form, with related items by name,
+  defaults omitted, and OPNsense's built-in items and sensitive values left out.
+  Its output can be fed straight back to the module, so it doubles as an export
+  of an existing firewall into inventory.
+
+### Fixed
+
+- Looking up an item no longer fails when the search also lists rows that are
+  not stored items. In 26.7 filter rule search includes the automatic rules
+  (default deny, anti-lockout, sshlockout, ...); a managed rule with the same
+  description as one of them made the lookup crash instead of skipping them.
+
 ## 0.2.0 (2026-12-15)
 
 ### Added
