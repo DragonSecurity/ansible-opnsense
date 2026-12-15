@@ -24,5 +24,8 @@ build_ignore:
   - .dragon.yaml
   - .dragon-baseline.yaml
   - policies
+  - release-please-config.json
+  - .release-please-manifest.json
+  - version.txt
   - tests/output
   - '*.tar.gz'
