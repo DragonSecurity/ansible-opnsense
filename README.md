@@ -22,11 +22,12 @@ out and why.
 
 Releases are published on
 [GitHub Releases](https://github.com/DragonSecurity/ansible-opnsense/releases),
-not on Ansible Galaxy. Pin a version in `requirements.yml`:
+not on Ansible Galaxy. Each release's notes carry the exact `requirements.yml`
+entry to pin it; the form is:
 
 ```yaml
 collections:
-  - name: https://github.com/DragonSecurity/ansible-opnsense/releases/download/v0.2.0/dragonsecurity-opnsense-0.2.0.tar.gz  # x-release-please-version
+  - name: https://github.com/DragonSecurity/ansible-opnsense/releases/download/vX.Y.Z/dragonsecurity-opnsense-X.Y.Z.tar.gz
     type: url
 ```
 
