@@ -26,7 +26,7 @@ not on Ansible Galaxy. Pin a version in `requirements.yml`:
 
 ```yaml
 collections:
-  - name: https://github.com/DragonSecurity/ansible-opnsense/releases/download/v0.2.0/dragonsecurity-opnsense-0.2.0.tar.gz
+  - name: https://github.com/DragonSecurity/ansible-opnsense/releases/download/v0.2.0/dragonsecurity-opnsense-0.2.0.tar.gz  # x-release-please-version
     type: url
 ```
 
@@ -37,12 +37,15 @@ ansible-galaxy collection install -r requirements.yml
 Or straight from a tag, which builds the collection from the repository:
 
 ```sh
-ansible-galaxy collection install 'git+https://github.com/DragonSecurity/ansible-opnsense.git,v0.2.0'
+ansible-galaxy collection install 'git+https://github.com/DragonSecurity/ansible-opnsense.git,v0.2.0'  # x-release-please-version
 ```
 
-A release is cut by pushing a `vX.Y.Z` tag that matches `version` in
-`galaxy.yml`, on a commit already on `main`; `.github/workflows/release.yml`
-builds the collection and attaches it to the release.
+Releases are made by [release-please](https://github.com/googleapis/release-please):
+it keeps a `chore(release): X.Y.Z` pull request open, built from the conventional
+commit titles merged to `main` (`feat:` bumps the minor version before 1.0, `fix:`
+the patch). Merging that pull request tags the release, and
+`.github/workflows/release.yml` builds the collection and attaches it with its
+`SHA256SUMS`. Never bump `galaxy.yml` or tag by hand.
 
 ## Connection options
 
