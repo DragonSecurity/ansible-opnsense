@@ -16,7 +16,7 @@ out and why.
 | Core items (aliases, rules, NAT, routes, gateways, VLANs, VIPs, Unbound, Kea, IPsec, OpenVPN, WireGuard, users, certificates, cron, ...) | 78 |
 | Core settings pages (Unbound, Dnsmasq, Kea, IDS, IPsec, Monit, syslog, HA sync, ...) | 16 |
 | Plugins (HAProxy, ACME, FRR, Nginx, Caddy, Tailscale, Postfix, ... items and settings) | 176 |
-| Hand-written: `plugin` (install/remove plugins), `ping` (connection check), `reload` (apply as a handler) | 3 |
+| Hand-written: `plugin` (install/remove plugins), `firmware` (updates), `snapshot` (ZFS snapshots), `ping` (connection check), `reload` (apply as a handler) | 5 |
 
 ## Installation
 
@@ -157,6 +157,23 @@ Names are checked against the firmware's plugin list first, so a typo fails
 before anything changes. `reboot_required` is returned when the firmware asks
 for one; the module never reboots.
 
+## Updates and snapshots
+
+`firmware` updates OPNsense within its release series (26.7.11p1 to 26.7.11p2)
+and waits for the update, and any reboot, to finish. An update that reboots
+the firewall fails unless `reboot: true` is set. `snapshot` manages ZFS boot
+environments, so a way back can be made first:
+
+```yaml
+- dragonsecurity.opnsense.snapshot:
+    name: before-update
+- dragonsecurity.opnsense.firmware:
+    reboot: true
+```
+
+`state: checked` only reports what is available. Moving to the next series
+(26.7 to 27.1) is left to a person; `upgrade_available` says when it is offered.
+
 ## Check mode, diff, connection check
 
 All modules support check mode and diff. `ping` makes one read-only request,
@@ -185,7 +202,7 @@ rejected or the API user lacks a privilege:
   and os-smart have nothing to configure. `plugin` installs them all.
 * **Left out on purpose:** read-only/volatile fields (counters, timestamps),
   audit metadata, auto-numbered fields, item lists nested inside items, and
-  action endpoints (diagnostics, firmware, service start/stop). See
+  action endpoints (diagnostics, series upgrades, service start/stop). See
   `docs/coverage.md`.
 
 ## Regenerating

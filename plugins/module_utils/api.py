@@ -122,10 +122,10 @@ class OPNsenseClient:
     def get(self, path: str, *args: str):
         return self._request('GET', self.url(path, *args))
 
-    def post(self, path: str, *args: str, data: dict | None = None):
-        return self._request('POST', self.url(path, *args), data if data is not None else {})
+    def post(self, path: str, *args: str, data: dict | None = None, timeout: int | None = None):
+        return self._request('POST', self.url(path, *args), data if data is not None else {}, timeout)
 
-    def _request(self, method: str, url: str, data: dict | None = None):
+    def _request(self, method: str, url: str, data: dict | None = None, timeout: int | None = None):
         headers = {'Accept': 'application/json'}
         body = None
         if data is not None:
@@ -143,7 +143,7 @@ class OPNsenseClient:
                 force_basic_auth=True,
                 validate_certs=self._validate_certs,
                 ca_path=self._ca_path,
-                timeout=self._timeout,
+                timeout=max(timeout or 0, self._timeout),
                 follow_redirects='none',
             )
             raw = response.read()

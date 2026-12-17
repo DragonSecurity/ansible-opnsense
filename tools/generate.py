@@ -29,7 +29,7 @@ from pathlib import Path
 import yaml
 
 COLLECTION = Path(__file__).resolve().parent.parent
-HAND_WRITTEN = ['item_info', 'ping', 'plugin', 'reload']
+HAND_WRITTEN = ['firmware', 'item_info', 'ping', 'plugin', 'reload', 'snapshot']
 ANSIBLE_INTERNAL = {'message', 'syslog_facility'}  # rejected as option names at any depth
 RESERVED = ANSIBLE_INTERNAL | {
     'firewall', 'api_port', 'api_key', 'api_secret', 'api_credential_file', 'ssl_verify',
