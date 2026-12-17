@@ -65,6 +65,7 @@ class Field:
     sensitive: bool = False     # hidden from logs and diffs
     default: str | None = None  # OPNsense default, used to identify an item when the option is unset
     assigned: bool = False      # chosen by OPNsense (gif0, bridge1): usable in `match`, never sent
+    create_only: bool = False   # instruction for creating (key size, lifetime): not compared or sent later
 
 
 @dataclass
@@ -80,6 +81,11 @@ class ResourceSpec:
     # Search leaves stored items out unless a setting has one of some values:
     # {'get': endpoint, 'path': dotted path, 'values': [...], 'hint': what to do}
     listed_when: dict | None = None
+    on_update: dict = field(default_factory=dict)  # option -> value always sent on update
+    # One module over several endpoints, picked by an option:
+    # {'option': 'type', 'default': 'forward', 'items': {'forward': 'Forward', 'dot': 'Dot'}}
+    variants: dict | None = None
+    named_ids: bool = False             # ids are names (opt1), not uuids, for ordinary items too
 
     @classmethod
     def from_dict(cls, data: dict) -> 'ResourceSpec':
@@ -179,7 +185,24 @@ def equal(spec: Field, current, desired) -> bool:
             return float(current) == float(desired)
         except (TypeError, ValueError):
             return str(current) == str(desired)
+    if spec.kind == 'str' and '\n' in str(desired).strip():  # PEM blocks and scripts: outer whitespace is lost
+        return str(current).strip() == str(desired).strip()
     return current == desired
+
+
+def apply_config(client: OPNsenseClient, endpoint: str) -> dict:
+    """POST a reconfigure/apply endpoint and raise unless it succeeded."""
+    resp = client.post(endpoint)
+    status = str(resp.get('status', '')).strip().lower() if isinstance(resp, dict) else ''
+    if not status or status == 'done' or status.startswith('ok'):
+        return resp
+    # With the service switched off OPNsense stops it, and reports a failure when it was
+    # not running in the first place (IPsec). That is the state we asked for.
+    if 'failed to stop' in str(resp.get('status_msg', '')):
+        state = client.get(endpoint.rsplit('/', 1)[0] + '/status')
+        if isinstance(state, dict) and state.get('status') in ('disabled', 'stopped'):
+            return resp
+    raise OPNsenseError(f'{endpoint} returned: {resp}')
 
 
 # --- resource ---------------------------------------------------------------
@@ -192,13 +215,17 @@ class ModelResource:
         self.client = client or OPNsenseClient(module)
         self.match = list(match or spec.key)
         self.update_secrets = update_secrets
+        self.item = spec.item
+        if spec.variants:
+            chosen = module.params.get(spec.variants['option']) or spec.variants['default']
+            self.item = spec.variants['items'][chosen]
         self.options = {}   # option name -> {key: display} from the last read
         self.result = dict(changed=False, diff=dict(before={}, after={}))
 
     def _path(self, verb: str) -> str:
         if verb == 'search' and self.spec.search:
             return f'{self.spec.controller}/{self.spec.search}'
-        return f'{self.spec.controller}/{verb}{self.spec.item}'
+        return f'{self.spec.controller}/{verb}{self.item}'
 
     # --- reads ---------------------------------------------------------------
 
@@ -314,7 +341,7 @@ class ModelResource:
                 value = self.spec.create_defaults.get(opt)
             if value is None or f.assigned:
                 continue
-            if f.secret and not creating and self.update_secrets == 'on_create':
+            if not creating and (f.create_only or (f.secret and self.update_secrets == 'on_create')):
                 continue
             out[opt] = self._map_options(opt, from_param(f, value))
         return out
@@ -329,8 +356,8 @@ class ModelResource:
         """
         keep = {o: v for o, v in current.items()
                 if not (self.spec.fields[o].secret or self.spec.fields[o].sensitive
-                        or self.spec.fields[o].assigned)}
-        return {**keep, **changes}
+                        or self.spec.fields[o].assigned or self.spec.fields[o].create_only)}
+        return {**keep, **self.spec.on_update, **changes}
 
     def _write(self, verb: str, values: dict, uuid: str | None = None) -> str | None:
         payload = {}
@@ -355,16 +382,12 @@ class ModelResource:
                 if isinstance(msg, list):
                     msg = ' '.join(str(m) for m in msg)
                 msgs.append(f'{path_to_opt.get(short, short)}: {msg}')
-            raise OPNsenseError(f'{verb}{self.spec.item} rejected: ' + '; '.join(msgs))
-        raise OPNsenseError(f'{verb}{self.spec.item} failed: {resp}')
+            raise OPNsenseError(f'{verb}{self.item} rejected: ' + '; '.join(msgs))
+        raise OPNsenseError(f'{verb}{self.item} failed: {resp}')
 
     def apply(self):
-        if not self.spec.apply:
-            return
-        resp = self.client.post(self.spec.apply)
-        status = str(resp.get('status', '')).strip().lower() if isinstance(resp, dict) else ''
-        if status and status not in ('ok', 'done') and not status.startswith('ok'):
-            raise OPNsenseError(f'{self.spec.apply} returned: {resp}')
+        if self.spec.apply:
+            apply_config(self.client, self.spec.apply)
 
     # --- desired-state logic -------------------------------------------------
 
@@ -506,10 +529,13 @@ def list_items(resource: ModelResource, omit_defaults: bool = True,
     """
     spec = resource.spec
     template = resource.read()  # blank item: OPNsense's defaults and all option lists
-    rows = resource.client.post(resource._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
+    rows = []
+    for item in (spec.variants['items'].values() if spec.variants else [spec.item]):
+        resource.item = item
+        rows += resource.client.post(resource._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
     items = []
     for row in rows:
-        if not include_system and not _UUID.match(str(row.get('uuid', ''))):
+        if not include_system and not spec.named_ids and not _UUID.match(str(row.get('uuid', ''))):
             continue
         try:
             current = resource.read(row['uuid'])
@@ -518,7 +544,7 @@ def list_items(resource: ModelResource, omit_defaults: bool = True,
         entry = {}
         # identifying options first, then the rest in model order
         for opt, f in sorted(spec.fields.items(), key=lambda kv: kv[0] not in spec.key):
-            if (f.secret or f.sensitive) and not include_sensitive:
+            if f.create_only or ((f.secret or f.sensitive) and not include_sensitive):
                 continue
             value = current.get(opt)
             if opt not in spec.key and omit_defaults and equal(f, template.get(opt), value):

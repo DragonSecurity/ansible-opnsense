@@ -22,6 +22,8 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource i
     ModelResource,
     ResourceSpec,
     SettingsResource,
+    apply_config,
+    equal,
     from_api,
     from_param,
     list_items,
@@ -332,3 +334,54 @@ def test_records_are_compared_and_sent_as_rows():
     assert options is None and rows == from_param(f, [{'network': '192.0.2.0/24', 'action': 'allow'}])
     assert to_api(f, rows) == rows
     assert from_api(f, '') == ([], None)
+
+
+def test_named_ids_are_not_mistaken_for_built_in_items(client):
+    client.items['opt1'] = {'name': 'guest'}
+    spec = replace(SPEC, named_ids=True)
+    assert [e['uuid'] for e in list_items(ModelResource(FakeModule(), spec, client))] == ['opt1']
+
+
+def test_create_only_options_are_not_compared_or_sent_later(client):
+    fields = dict(SPEC.fields, level=Field(path='level', kind='select', create_only=True))
+    spec = replace(SPEC, fields=fields, on_update={'kind': 'a'})
+    ModelResource(FakeModule(name='t1', level='1'), spec, client).ensure()
+    assert client.items[UUID0]['level'] == '1'
+    assert not ModelResource(FakeModule(name='t1', level='2'), spec, client).ensure()['changed']
+    ModelResource(FakeModule(name='t1', port=9), spec, client).ensure()
+    sent = client.posted('setItem')[-1][3]['thing']
+    assert 'level' not in sent and sent['kind'] == 'a'
+
+
+def test_variant_option_picks_the_endpoint(client):
+    spec = replace(SPEC, variants={'option': 'kind', 'default': 'a', 'items': {'a': 'Item', 'b': 'Dot'}})
+    assert ModelResource(FakeModule(name='t1'), spec, client)._path('add') == 'test/thing/addItem'
+    assert ModelResource(FakeModule(name='t1', kind='b'), spec, client)._path('add') == 'test/thing/addDot'
+
+
+def test_outer_whitespace_of_multiline_text_is_not_a_change():
+    f = Field(path='crt', kind='str')
+    assert equal(f, '-----BEGIN-----\nx\n', '-----BEGIN-----\nx')
+    assert not equal(f, '-----BEGIN-----\ny', '-----BEGIN-----\nx')
+    assert not equal(f, 'a ', 'a')
+
+
+class ApplyClient:
+    def __init__(self, resp, status):
+        self.resp, self.state = resp, status
+
+    def post(self, path):
+        return self.resp
+
+    def get(self, path):
+        assert path == 'ipsec/service/status'
+        return {'status': self.state}
+
+
+def test_apply_accepts_a_disabled_service_that_was_not_running():
+    resp = {'status': 'failed', 'status_msg': 'Service "ipsec" failed to stop.'}
+    assert apply_config(ApplyClient(resp, 'disabled'), 'ipsec/service/reconfigure') == resp
+    with pytest.raises(OPNsenseError, match='failed to stop'):
+        apply_config(ApplyClient(resp, 'running'), 'ipsec/service/reconfigure')
+    with pytest.raises(OPNsenseError, match='failed to start'):
+        apply_config(ApplyClient({'status': 'failed', 'status_msg': 'failed to start'}, 'disabled'), 'x/service/reconfigure')

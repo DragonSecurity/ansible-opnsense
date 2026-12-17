@@ -17,6 +17,13 @@ field_types:
 #   include_fields: fields the model marks volatile that the controller still reads
 #   assigned: options OPNsense fills in itself on create
 #   listed_when: setting that decides whether search returns the items at all
+#   named_ids: items are identified by a name such as opt1 instead of a uuid
+#   rename: option -> better option name
+#   secret: options that are write-only although the form does not say so
+#   create_only: options that only say how to create the item
+#   on_update: values every update has to carry
+#   variants: endpoints chosen by the value of an option
+#   docs: replacement option descriptions
 #   records: fields the controller exchanges as rows (option -> column -> meaning)
 #   skip:  reason not to generate it
 resources:
@@ -56,7 +63,12 @@ resources:
   dnsmasq/settings/Range:             {key: [interface, start_addr], label: dnsmasq DHCP ranges}
 
   unbound/settings/Dnsbl:             {key: [description], label: Unbound DNS blocklists}
-  unbound/settings/Forward:           {key: [domain, server, port], label: Unbound query forwarding / DNS over TLS}
+  unbound/settings/Forward:
+    key: [domain, server, port]
+    label: Unbound query forwarding / DNS over TLS
+    create_defaults: {type: forward}
+    # the endpoint decides the type; the posted one is ignored
+    variants: {option: type, default: forward, items: {forward: Forward, dot: Dot}}
   unbound/settings/HostAlias:         {key: [hostname, domain], label: Unbound host override aliases}
   unbound/settings/HostOverride:      {key: [hostname, domain, rr], label: Unbound host overrides}
 
@@ -81,6 +93,7 @@ resources:
   interfaces/loopback_settings/Item:  {key: [description]}
   interfaces/tap_settings/Item:       {key: [description]}
   interfaces/neighbor_settings/Item:  {key: [ipaddress], label: static ARP/NDP entries}
+  interfaces/assignment/Item:         {key: [descr], named_ids: true, label: interface assignments}
   interfaces/vip_settings/Item:
     key: [interface, network]
     label: virtual IPs
@@ -94,16 +107,48 @@ resources:
   kea/dhcpv6/PdPool:                  {key: [subnet, prefix]}
   monit/settings/Alert:               {key: [recipient]}
 
-  openvpn/instances/-:                {name: openvpn_instance, key: [description], label: OpenVPN instances}
+  openvpn/instances/-:                {name: openvpn_instance, key: [description], label: OpenVPN instances, create_defaults: {vpnid: ''}}
   openvpn/instances/StaticKey:        {name: openvpn_static_key, key: [description]}
   openvpn/client_overwrites/-:        {name: openvpn_client_overwrite, key: [common_name], label: OpenVPN client specific overrides}
 
-  trafficshaper/settings/Pipe:        {key: [description]}
-  trafficshaper/settings/Queue:       {key: [description]}
+  trafficshaper/settings/Pipe:        {key: [description], assigned: [number]}
+  trafficshaper/settings/Queue:       {key: [description], assigned: [number]}
   trafficshaper/settings/Rule:        {key: [description]}
 
-  trust/ca/-:                         {key: [descr], label: certificate authorities}
-  trust/cert/-:                       {key: [descr], label: certificates}
+  # The stored crt/prv are base64 and only the *_payload fields are read, depending on
+  # `action`. Without one, OPNsense generates a new certificate - on updates too.
+  trust/ca/-:
+    key: [descr]
+    label: certificate authorities
+    include_fields: [action, key_type, digest, lifetime, city, state, organization, organizationalunit,
+                     country, email, commonname, ocsp_uri, crt_payload, prv_payload]
+    drop_fields: [crt, prv]
+    rename: {crt_payload: crt, prv_payload: prv}
+    secret: [prv]
+    assigned: [refid]
+    create_defaults: {action: existing}
+    on_update: {action: existing}
+    create_only: [action, key_type, digest, lifetime, city, ca_state, organization, organizationalunit,
+                  country, email, commonname, ocsp_uri]
+    docs: &trust_docs
+      crt: Certificate in PEM format. Read from the firewall when OPNsense creates it.
+      prv: Private key in PEM format.
+  trust/cert/-:
+    key: [descr]
+    label: certificates
+    include_fields: [action, key_type, digest, cert_type, lifetime, private_key_location, city, state, organization,
+                     organizationalunit, country, email, commonname, ocsp_uri, altnames_dns, altnames_ip,
+                     altnames_uri, altnames_email, crt_payload, csr_payload, prv_payload]
+    drop_fields: [crt, prv, csr]
+    rename: {crt_payload: crt, prv_payload: prv, csr_payload: csr}
+    secret: [prv]
+    assigned: [refid]
+    create_defaults: {action: import}
+    on_update: {action: manual}
+    create_only: [action, key_type, digest, cert_type, lifetime, private_key_location, city, cert_state, organization,
+                  organizationalunit, country, email, commonname, ocsp_uri, altnames_dns, altnames_ip,
+                  altnames_uri, altnames_email]
+    docs: *trust_docs
 
   wireguard/client/Client:            {name: wireguard_peer, key: [name], label: WireGuard peers, include_fields: [servers]}
   wireguard/server/Server:            {name: wireguard_instance, label: WireGuard instances}

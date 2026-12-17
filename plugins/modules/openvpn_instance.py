@@ -23,6 +23,7 @@ options:
     description:
     - VPN ID
     - Required by OPNsense when creating.
+    - Filled in by OPNsense when unset.
     type: int
   enabled:
     description:
@@ -901,6 +902,9 @@ SPEC = {
             'path': 'verify-x509-name',
             'kind': 'str',
         },
+    },
+    'create_defaults': {
+        'vpnid': '',
     },
     'choices': {
         'dev_type': ['tun', 'tap', 'ovpn'],

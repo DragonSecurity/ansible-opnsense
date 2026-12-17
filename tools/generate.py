@@ -501,6 +501,17 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
         fields.pop(opt, None)
         docs.pop(opt, None)
         choices.pop(opt, None)
+    for old, new in ov.get('rename', {}).items():
+        for d in (fields, docs, choices):
+            if old in d:
+                d[new] = d.pop(old)
+    for opt in ov.get('secret', []):
+        fields[opt].update(secret=True, sensitive=True)
+    for opt in ov.get('create_only', []):
+        fields[opt]['create_only'] = True
+        docs[opt] = docs[opt] + ['Only used when the item is created; ignored for an existing one.']
+    for opt, text in ov.get('docs', {}).items():
+        docs[opt] = [text] if isinstance(text, str) else text
     for opt, extra in ov.get('add_fields', {}).items():
         extra = dict(extra)
         docs[opt] = [extra.pop('description')] if 'description' in extra else [f'Field C({opt}).']
@@ -536,6 +547,9 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
         id=rid, name=name, label=ov.get('label') or f'{module_dir} {snake(item).replace("_", " ")}',
         spec=dict(controller=ctrl_url, item=item, root=root, key=key, apply=apply, fields=fields,
                   **({'create_defaults': ov['create_defaults']} if ov.get('create_defaults') else {}),
+                  **({'on_update': ov['on_update']} if ov.get('on_update') else {}),
+                  **({'variants': ov['variants']} if ov.get('variants') else {}),
+                  **({'named_ids': True} if ov.get('named_ids') else {}),
                   **({'listed_when': ov['listed_when']} if ov.get('listed_when') else {}),
                   **({'choices': choices} if choices else {})),
         docs=docs, version_added=str(ov.get('version_added', '0.1.0')), path=path,
@@ -796,8 +810,10 @@ def render(res: dict, version: str) -> str:
         if kind in ('select', 'multiselect') and opt not in choices:
             o['description'] = o['description'] + [
                 'Accepts the option key or its display name' + (' (the name of the related item).' if f.get('relation') else '.')]
-        if opt in spec.get('create_defaults', {}):
-            o['description'] = o['description'] + [
+        if spec.get('create_defaults', {}).get(opt) == '':
+            o['description'] = o['description'] + ['Filled in by OPNsense when unset.']
+        elif opt in spec.get('create_defaults', {}):
+            o['description'] = [d for d in o['description'] if not d.startswith('OPNsense default:')] + [
                 f"Defaults to V({spec['create_defaults'][opt]}) when creating."]
         options[opt] = o
     key = spec['key']

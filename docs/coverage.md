@@ -402,49 +402,14 @@
 | `tor/exitacl/acl` | note | no natural key: the module requires `match` |
 | `tor/hiddenserviceacl/acl` | note | no natural key: the module requires `match` |
 | `tor/socksacl/acl` | note | no natural key: the module requires `match` |
-| `trust/ca/-` | field skipped | action: volatile |
-| `trust/ca/-` | field skipped | city: volatile |
-| `trust/ca/-` | field skipped | commonname: volatile |
-| `trust/ca/-` | field skipped | country: volatile |
-| `trust/ca/-` | field skipped | crt_payload: volatile |
-| `trust/ca/-` | field skipped | digest: volatile |
-| `trust/ca/-` | field skipped | email: volatile |
-| `trust/ca/-` | field skipped | key_type: volatile |
-| `trust/ca/-` | field skipped | lifetime: volatile |
 | `trust/ca/-` | field skipped | name: volatile |
-| `trust/ca/-` | field skipped | ocsp_uri: volatile |
-| `trust/ca/-` | field skipped | organization: volatile |
-| `trust/ca/-` | field skipped | organizationalunit: volatile |
-| `trust/ca/-` | field skipped | prv_payload: volatile |
 | `trust/ca/-` | field skipped | refcount: volatile |
-| `trust/ca/-` | field skipped | state: volatile |
 | `trust/ca/-` | field skipped | valid_from: volatile |
 | `trust/ca/-` | field skipped | valid_to: volatile |
-| `trust/cert/-` | field skipped | action: volatile |
-| `trust/cert/-` | field skipped | altnames_dns: volatile |
-| `trust/cert/-` | field skipped | altnames_email: volatile |
-| `trust/cert/-` | field skipped | altnames_ip: volatile |
-| `trust/cert/-` | field skipped | altnames_uri: volatile |
-| `trust/cert/-` | field skipped | cert_type: volatile |
-| `trust/cert/-` | field skipped | city: volatile |
-| `trust/cert/-` | field skipped | commonname: volatile |
-| `trust/cert/-` | field skipped | country: volatile |
-| `trust/cert/-` | field skipped | crt_payload: volatile |
-| `trust/cert/-` | field skipped | csr_payload: volatile |
-| `trust/cert/-` | field skipped | digest: volatile |
-| `trust/cert/-` | field skipped | email: volatile |
 | `trust/cert/-` | field skipped | in_use: volatile |
 | `trust/cert/-` | field skipped | is_user: volatile |
-| `trust/cert/-` | field skipped | key_type: volatile |
-| `trust/cert/-` | field skipped | lifetime: volatile |
 | `trust/cert/-` | field skipped | name: volatile |
-| `trust/cert/-` | field skipped | ocsp_uri: volatile |
-| `trust/cert/-` | field skipped | organization: volatile |
-| `trust/cert/-` | field skipped | organizationalunit: volatile |
-| `trust/cert/-` | field skipped | private_key_location: volatile |
-| `trust/cert/-` | field skipped | prv_payload: volatile |
 | `trust/cert/-` | field skipped | rfc3280_purpose: volatile |
-| `trust/cert/-` | field skipped | state: volatile |
 | `trust/cert/-` | field skipped | valid_from: volatile |
 | `trust/cert/-` | field skipped | valid_to: volatile |
 | `udpbroadcastrelay/settings/Relay` | skipped | could not read the model path from the controller |
