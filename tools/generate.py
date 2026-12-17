@@ -47,7 +47,7 @@ REQUIRES_ANSIBLE = '>=2.20.0'
 SENSITIVE = re.compile(
     r'(^|_)(password|passwd|secret|passphrase|privkey|private_key|psk|key|tls_key|wep_keys|apikeys)(_|$)'
     r'|shared_secret|token_secret')
-NOT_SENSITIVE = re.compile(r'rekey|keyingtries|fingerprint|authorizedkeys|sourcehashkey|pubkey|public_key|keepalive')
+NOT_SENSITIVE = re.compile(r'rekey|keyingtries|fingerprint|authorizedkeys|sourcehashkey|source_key|pubkey|public_key|keepalive')
 
 
 def snake(name: str) -> str:
@@ -571,6 +571,8 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
     for k in key:  # lookups fall back to the model default for unset key options
         if k in key_defaults:
             fields[k]['default'] = key_defaults[k]
+        if not fields[k].get('secret'):  # what identifies items is no secret (zabbix `key`)
+            fields[k].pop('sensitive', None)
     for api, why in skipped:
         report.append((rid, 'field skipped', f'{api}: {why}'))
     if not fields:
@@ -748,9 +750,16 @@ def render_settings(res: dict, version: str) -> str:
         if kind in ('select', 'multiselect') and opt not in choices:
             o['description'].append('Accepts the option key or its display name.')
         if f.get('secret'):
-            o['description'].append('Write-only: OPNsense does not return it, so setting it always reports a change.')
+            o['description'].append('Write-only: OPNsense does not return it, so it is sent along with other '
+                                    'changes and, with O(update_secrets=always), on every run.')
         node[parts[-1]] = o
     options['reload'] = {'description': ['Apply the change to the running system.'], 'type': 'bool', 'default': True}
+    if any(f.get('secret') for f in fields.values()):
+        options['update_secrets'] = {
+            'description': ['V(with_changes) sends write-only options only when another option changes.',
+                            'V(always) sends them on every run, which then always reports a change. Use it '
+                            'once to change only a write-only value.'],
+            'type': 'str', 'choices': ['always', 'with_changes'], 'default': 'with_changes'}
     doc = {
         'module': res['name'],
         'short_description': f"Manage {res['label']} on OPNsense",

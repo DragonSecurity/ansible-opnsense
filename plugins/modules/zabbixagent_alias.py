@@ -115,12 +115,10 @@ SPEC = {
         'key': {
             'path': 'key',
             'kind': 'str',
-            'sensitive': True,
         },
         'source_key': {
             'path': 'sourceKey',
             'kind': 'str',
-            'sensitive': True,
         },
         'accept_params': {
             'path': 'acceptParams',

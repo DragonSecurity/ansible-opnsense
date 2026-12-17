@@ -469,8 +469,10 @@ class SettingsResource(ModelResource):
     (``general.port``); only leaves the user set are compared and written.
     """
 
-    def __init__(self, module, spec: ResourceSpec, client: OPNsenseClient | None = None):
+    def __init__(self, module, spec: ResourceSpec, client: OPNsenseClient | None = None,
+                 update_secrets: str = 'with_changes'):
         super().__init__(module, spec, client)
+        self.update_secrets = update_secrets
 
     def _suffix(self) -> str:
         return ''  # settings have plain get/set
@@ -508,8 +510,13 @@ class SettingsResource(ModelResource):
         current = self.read_settings()
         want = {o: self._map_options(o, from_param(self.spec.fields[o], v))
                 for o, v in self._leaf_params().items()}
+        # Write-only values read back empty: they cannot be compared, so they go along
+        # with other changes, or on every run with update_secrets=always.
+        secrets = {o: v for o, v in want.items() if self.spec.fields[o].secret}
         changes = {o: v for o, v in want.items()
-                   if not equal(self.spec.fields[o], current.get(o), v)}
+                   if o not in secrets and not equal(self.spec.fields[o], current.get(o), v)}
+        if changes or self.update_secrets == 'always':
+            changes.update(secrets)
         before = {o: current.get(o) for o in want}
         self.result['diff']['before'] = self._shown(before)
         self.result['diff']['after'] = self._shown(dict(before, **changes))

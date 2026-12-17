@@ -276,13 +276,14 @@ SETTINGS = ResourceSpec.from_dict({
     'fields': {
         'general.port': {'path': 'general.port', 'kind': 'int'},
         'general.mode': {'path': 'general.mode', 'kind': 'str'},
+        'general.key': {'path': 'general.key', 'kind': 'str', 'secret': True, 'sensitive': True},
     },
 })
 
 
-def settings(client, check=False, **params):
+def settings(client, check=False, update_secrets='with_changes', **params):
     module = FakeModule(check_mode=check, **params)
-    return SettingsResource(module, SETTINGS, client).ensure_settings()
+    return SettingsResource(module, SETTINGS, client, update_secrets=update_secrets).ensure_settings()
 
 
 def test_settings_partial_update_and_idempotence(client):
@@ -291,6 +292,16 @@ def test_settings_partial_update_and_idempotence(client):
     assert client.posted('/set')[-1][3] == {'testmodel': {'general': {'port': '5353'}}}
     assert client.settings['general'] == {'port': '5353', 'mode': 'x'}
     assert not settings(client, general={'port': 5353})['changed']
+
+
+def test_settings_write_only_value_goes_along_with_changes(client):
+    # the key never reads back, so comparing it would report a change on every run
+    r = settings(client, general={'port': 5353, 'key': 's3cret'})
+    assert r['changed'] and client.posted('/set')[-1][3]['testmodel']['general']['key'] == 's3cret'
+    assert not settings(client, general={'port': 5353, 'key': 's3cret'})['changed']
+    r = settings(client, update_secrets='always', general={'port': 5353, 'key': 'other'})
+    assert r['changed'] and r['diff']['after']['general.key'] == '<hidden>'
+    assert client.posted('/set')[-1][3] == {'testmodel': {'general': {'key': 'other'}}}
 
 
 def test_settings_check_mode(client):

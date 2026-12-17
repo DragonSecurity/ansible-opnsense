@@ -116,7 +116,6 @@ SPEC = {
         'key': {
             'path': 'key',
             'kind': 'str',
-            'sensitive': True,
         },
         'command': {
             'path': 'command',

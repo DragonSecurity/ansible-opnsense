@@ -55,6 +55,8 @@ def settings_argument_spec(spec: dict) -> dict:
         node[parts[-1]] = _leaf_arg(spec, opt, f)
     args.update(tree)
     args['reload'] = dict(type='bool', default=True)
+    if any(f.get('secret') for f in spec['fields'].values()):
+        args['update_secrets'] = dict(type='str', choices=['always', 'with_changes'], default='with_changes')
     return args
 
 
@@ -69,7 +71,9 @@ def run_settings(spec: dict):
         {k: v for k, v in spec.items() if k not in ('choices', 'kind')}
     )
     try:
-        result = SettingsResource(module, resource_spec).ensure_settings(module.params['reload'])
+        resource = SettingsResource(module, resource_spec,
+                                    update_secrets=module.params.get('update_secrets') or 'with_changes')
+        result = resource.ensure_settings(module.params['reload'])
     except OPNsenseError as err:
         module.fail_json(msg=str(err))
     module.exit_json(**result)

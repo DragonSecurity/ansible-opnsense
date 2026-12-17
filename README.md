@@ -15,8 +15,8 @@ out and why.
 |---|---|
 | Core items (aliases, rules, NAT, routes, gateways, VLANs, VIPs, Unbound, Kea, IPsec, OpenVPN, WireGuard, users, certificates, cron, ...) | 78 |
 | Core settings pages (Unbound, Dnsmasq, Kea, IDS, IPsec, Monit, syslog, HA sync, ...) | 16 |
-| Plugins (HAProxy, ACME, FRR, Nginx, Caddy, Tailscale, Postfix, ... items and settings) | 176 |
-| Hand-written: `plugin` (install/remove plugins), `firmware` (updates), `snapshot` (ZFS snapshots), `ping` (connection check), `reload` (apply as a handler) | 5 |
+| Plugins (HAProxy, ACME, FRR, Nginx, Caddy, Tailscale, Postfix, ... items and settings) | 177 |
+| Hand-written: `plugin` (install/remove plugins), `firmware` (updates), `snapshot` (ZFS snapshots), `item_info` (export), `ping` (connection check), `reload` (apply as a handler) | 6 |
 
 ## Installation
 
@@ -191,12 +191,15 @@ rejected or the API user lacks a privilege:
 * **No rule rollback.** OPNsense 26.7 removed the filter savepoint/rollback API,
   so a rule that cuts off the API cannot be undone automatically. Test rule
   changes with `--check --diff` and keep console access.
-* **Most plugin modules are not yet tested live.** Every core module is
-  checked against a live 26.7.11 firewall (structure of every module, full
-  create/update/delete for a representative set), as are the modules of
-  os-netbird, os-node_exporter, os-qemu-guest-agent and os-wazuh-agent. Other
-  plugin modules pass the same generator and sanity checks but have not run
-  against a firewall with the plugin installed.
+* **Tested live, all but three.** Every module has run against a 26.7.11
+  firewall with its plugin installed: create, read back, update and delete for
+  items, change and restore for settings pages. Not run: `interfaces_lagg` and
+  `interfaces_wireless` (need spare or wireless network cards) and `bind_record`
+  (needs a zone, which no module manages yet).
+* **Plugin quirks the modules cannot fix.** os-nginx 26.7 leaves the old rows
+  behind on every edit of an SNI forward or IP ACL, and they keep the upstream
+  they name from being deleted. Some settings pages (Beats, Cloudflared) accept
+  no empty value again once saved.
 * **Some plugins have no API.** os-gdrive-backup is configured only through
   System > Configuration > Backups; os-cpu-microcode-*, os-debug, os-dmidecode
   and os-smart have nothing to configure. `plugin` installs them all.
