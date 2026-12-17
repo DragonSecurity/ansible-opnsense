@@ -92,6 +92,7 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.api import
 )
 
 POLL_SECONDS = 3
+DONE_POLLS = 5  # "done" this often in a row without the wanted result: the job failed
 
 
 def plugin_states(client) -> dict:
@@ -110,7 +111,7 @@ def run_job(module, client, verb: str, name: str, want_installed: bool) -> bool:
         raise OPNsenseError(f'{verb} {name} was refused: {resp}')
 
     deadline = time.monotonic() + module.params['job_timeout']
-    log, reboot = '', False
+    log, reboot, idle = '', False, 0
     while time.monotonic() < deadline:
         time.sleep(POLL_SECONDS)
         status = client.get('core/firmware/upgradestatus')
@@ -123,6 +124,13 @@ def run_job(module, client, verb: str, name: str, want_installed: bool) -> bool:
             # The status of the previous job reads "done" too: trust the package list.
             if plugin_states(client).get(name) == want_installed:
                 return reboot
+            # Refusals ("Installation out of date. The update to ... is required.") also end
+            # as "done", so a job that is over without the result has failed.
+            idle += 1
+            if idle >= DONE_POLLS:
+                raise OPNsenseError(f'{verb} {name} ended without success: {log[-1500:].strip()}')
+        else:
+            idle = 0
     raise OPNsenseError(
         f'{verb} {name} did not finish within {module.params["job_timeout"]}s; last log: {log[-1500:]}'
     )

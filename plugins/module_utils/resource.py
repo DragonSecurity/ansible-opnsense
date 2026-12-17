@@ -369,6 +369,9 @@ class ModelResource:
         self._check(resp, verb)
         return resp.get('uuid', uuid)
 
+    def _suffix(self) -> str:
+        return self.item
+
     def _check(self, resp: dict, verb: str):
         if isinstance(resp, dict) and resp.get('result') in ('saved', 'deleted'):
             return
@@ -382,8 +385,8 @@ class ModelResource:
                 if isinstance(msg, list):
                     msg = ' '.join(str(m) for m in msg)
                 msgs.append(f'{path_to_opt.get(short, short)}: {msg}')
-            raise OPNsenseError(f'{verb}{self.item} rejected: ' + '; '.join(msgs))
-        raise OPNsenseError(f'{verb}{self.item} failed: {resp}')
+            raise OPNsenseError(f'{verb}{self._suffix()} rejected: ' + '; '.join(msgs))
+        raise OPNsenseError(f'{verb}{self._suffix()} failed: {resp}')
 
     def apply(self):
         if self.spec.apply:
@@ -450,6 +453,9 @@ class SettingsResource(ModelResource):
 
     def __init__(self, module, spec: ResourceSpec, client: OPNsenseClient | None = None):
         super().__init__(module, spec, client)
+
+    def _suffix(self) -> str:
+        return ''  # settings have plain get/set
 
     def _leaf_params(self) -> dict:
         out = {}
