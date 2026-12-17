@@ -66,6 +66,13 @@ options:
     - Keepalive interval
     - Set persistent keepalive interval in seconds.
     type: int
+  servers:
+    description:
+    - Instances
+    - List of instances this peer belongs to.
+    - Accepts the option key or its display name (the name of the related item).
+    type: list
+    elements: str
   privkey:
     description:
     - Private key
@@ -159,6 +166,11 @@ SPEC = {
         'keepalive': {
             'path': 'keepalive',
             'kind': 'int',
+        },
+        'servers': {
+            'path': 'servers',
+            'kind': 'multiselect',
+            'relation': True,
         },
         'privkey': {
             'path': 'privkey',

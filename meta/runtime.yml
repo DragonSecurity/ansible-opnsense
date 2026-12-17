@@ -58,6 +58,7 @@ action_groups:
   - firewall_npt_rule
   - firewall_one_to_one_rule
   - firewall_source_nat_rule
+  - firewall_source_nat_settings
   - freeradius_avpair
   - freeradius_dhcp
   - freeradius_ldap_settings

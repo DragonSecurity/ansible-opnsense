@@ -13,6 +13,11 @@ field_types:
 #          Items with no natural identity (rules, jobs, ...) are keyed on their
 #          description: give each one a unique description.
 #   label: human name used in the docs
+#   version_added: for modules added after 0.1.0
+#   include_fields: fields the model marks volatile that the controller still reads
+#   assigned: options OPNsense fills in itself on create
+#   listed_when: setting that decides whether search returns the items at all
+#   records: fields the controller exchanges as rows (option -> column -> meaning)
 #   skip:  reason not to generate it
 resources:
   firewall/alias/Item:
@@ -22,7 +27,14 @@ resources:
     create_defaults: {type: host, enabled: true}   # the model has no default type
   firewall/filter/Rule:               {key: [description], label: firewall filter rules}
   firewall/d_nat/Rule:                {name: firewall_dnat_rule, key: [descr], label: port forward (destination NAT) rules}
-  firewall/source_nat/Rule:           {key: [description], label: outbound (source NAT) rules}
+  firewall/source_nat/Rule:
+    key: [description]
+    label: outbound (source NAT) rules
+    listed_when:
+      get: firewall/source_nat/get
+      path: filter.general.snat_mode
+      values: [hybrid, advanced]
+      hint: set general.snat_mode with firewall_source_nat_settings first
   firewall/one_to_one/Rule:           {key: [description], label: one-to-one NAT rules}
   firewall/npt/Rule:                  {key: [description], label: NPTv6 rules}
 
@@ -61,6 +73,11 @@ resources:
   ipsec/key_pairs/Item:               {name: ipsec_key_pair}
   ipsec/pre_shared_keys/Item:         {name: ipsec_pre_shared_key}
 
+  # OPNsense numbers these devices itself and ignores the name it is sent.
+  interfaces/bridge_settings/Item:    {key: [descr], assigned: [bridgeif], label: bridges}
+  interfaces/gif_settings/Item:       {key: [descr], assigned: [gifif], label: GIF tunnels}
+  interfaces/gre_settings/Item:       {key: [descr], assigned: [greif], label: GRE tunnels}
+  interfaces/lagg_settings/Item:      {key: [descr], assigned: [laggif], label: link aggregations (LAGG)}
   interfaces/loopback_settings/Item:  {key: [description]}
   interfaces/tap_settings/Item:       {key: [description]}
   interfaces/neighbor_settings/Item:  {key: [ipaddress], label: static ARP/NDP entries}
@@ -88,7 +105,7 @@ resources:
   trust/ca/-:                         {key: [descr], label: certificate authorities}
   trust/cert/-:                       {key: [descr], label: certificates}
 
-  wireguard/client/Client:            {name: wireguard_peer, key: [name], label: WireGuard peers}
+  wireguard/client/Client:            {name: wireguard_peer, key: [name], label: WireGuard peers, include_fields: [servers]}
   wireguard/server/Server:            {name: wireguard_instance, label: WireGuard instances}
 
 # Whole-model settings pages (GET <controller>/get, POST <controller>/set),
@@ -114,6 +131,12 @@ settings:
   hostdiscovery/settings: {name: hostdiscovery_settings, label: host discovery settings}
   interfaces/settings:   {name: interfaces_settings, label: interface settings (offloading, ...)}
   core/hasync:           {name: hasync_settings, label: high availability sync settings}
+  firewall/source_nat:
+    name: firewall_source_nat_settings
+    label: outbound (source) NAT mode
+    include_fields: [general.snat_mode]   # computed from the legacy config, but settable
+    apply: firewall/source_nat/apply
+    version_added: 0.4.0
   firewall/alias:        {name: alias_settings, label: firewall alias settings (GeoIP source)}
 
 # Module-name prefixes for plugins whose internal name is not the product name.
@@ -140,5 +163,12 @@ plugin_resources:
   quagga/ospfsettings/Network:            {key: [ipaddr, netmask]}
   quagga/static/Route:                    {key: [network, gateway]}
   tor/general/hidservauth:                {name: tor_hidden_service_auth, key: [onion_service]}
+  nginx/settings/ipacl:
+    key: [description]
+    records: {data: {network: an address or network, action: V(allow) or V(deny)}}
+  nginx/settings/snifwd:
+    key: [description]
+    records: {data: {hostname: the requested name, upstream: uuid of an nginx_upstream}}
+  nginx/settings/naxsirule:               {key: [description]}   # its `name` is an on/off match field
   nginx/settings/cachePath:               {key: [path]}
   nginx/settings/credential:              {key: [username]}

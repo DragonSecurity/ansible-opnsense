@@ -29,9 +29,14 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource i
 ARG_TYPES = {'bool': 'bool', 'int': 'int', 'float': 'float'}
 
 
+def _arg_type(kind: str) -> dict:
+    if kind == 'records':
+        return {'type': 'list', 'elements': 'dict'}
+    return {'type': 'list', 'elements': 'str'} if kind in LIST_KINDS else {'type': ARG_TYPES.get(kind, 'str')}
+
+
 def _leaf_arg(spec: dict, opt: str, f: dict) -> dict:
-    kind = f.get('kind', 'str')
-    arg = {'type': 'list', 'elements': 'str'} if kind in LIST_KINDS else {'type': ARG_TYPES.get(kind, 'str')}
+    arg = _arg_type(f.get('kind', 'str'))
     if spec.get('choices', {}).get(opt):
         arg['choices'] = spec['choices'][opt]
     arg['no_log'] = bool(f.get('sensitive') or f.get('secret'))
@@ -75,8 +80,7 @@ def argument_spec(spec: dict) -> dict:
     args = dict(API_ARGUMENT_SPEC)
     has_secret = False
     for opt, f in spec['fields'].items():
-        kind = f.get('kind', 'str')
-        arg = {'type': 'list', 'elements': 'str'} if kind in LIST_KINDS else {'type': ARG_TYPES.get(kind, 'str')}
+        arg = _arg_type(f.get('kind', 'str'))
         if spec.get('choices', {}).get(opt):
             arg['choices'] = spec['choices'][opt]
         arg['no_log'] = bool(f.get('sensitive') or f.get('secret'))

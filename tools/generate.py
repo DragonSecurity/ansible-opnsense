@@ -283,11 +283,27 @@ def field_kind(src: Source, el, overrides: dict, module_dir: str = '') -> dict:
     return {'kind': 'str'}
 
 
+# Field types whose PHP class adds to or replaces the list in the model at runtime:
+# the choices depend on the installed firewall, so OPNsense validates them, not us.
+RUNTIME_CHOICES = ('JsonKeyValueStoreField', 'ServiceField', 'CheckipField')
+
+
 def static_choices(el) -> list | None:
+    """Option keys of an OptionField, as OPNsense's OptionField::setOptionValues reads them.
+
+    An entry with children is a group: its children are the options and the entry
+    itself is only a heading.
+    """
     ov = el.find('OptionValues')
-    if ov is None or len(ov) == 0:
+    if ov is None or len(ov) == 0 or (el.get('type') or '').split('\\')[-1] in RUNTIME_CHOICES:
         return None
-    return [c.get('value', c.tag) for c in ov]
+    out = []
+    for c in ov:
+        for leaf in (c if len(c) else [c]):
+            key = leaf.get('value', leaf.tag)
+            if key not in out:
+                out.append(key)
+    return out
 
 
 def unique_key(el) -> list | None:
@@ -297,19 +313,19 @@ def unique_key(el) -> list | None:
     return None
 
 
-def collect_fields(src, item_el, overrides, prefix='', skipped=None, module_dir=''):
+def collect_fields(src, item_el, overrides, prefix='', skipped=None, module_dir='', include=()):
     """Yield (api_path, element, kindinfo) for leaves of an ArrayField item."""
     skipped = skipped if skipped is not None else []
     for el in item_el:
         if el.tag in ('Constraints',):
             continue
         api = f'{prefix}{el.tag}'
-        if el.get('volatile', '').lower() == 'true':
+        if el.get('volatile', '').lower() == 'true' and api not in include:
             skipped.append((api, 'volatile'))
             continue
         if el.get('type') is None:
             if len(el):
-                yield from collect_fields(src, el, overrides, f'{api}.', skipped, module_dir)
+                yield from collect_fields(src, el, overrides, f'{api}.', skipped, module_dir, include)
             continue
         try:
             yield api, el, field_kind(src, el, overrides, module_dir)
@@ -445,7 +461,7 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
     forms = src.forms(module_dir)
     skipped = []
     fields, choices, docs, key, key_defaults = {}, {}, {}, ov.get('key'), {}
-    for api, el, info in collect_fields(src, item_el, overrides, skipped=skipped,
+    for api, el, info in collect_fields(src, item_el, overrides, skipped=skipped, include=ov.get('include_fields', ()),
                                         module_dir=model_dir):
         opt = snake(api.replace('.', '_'))
         if opt in RESERVED:
@@ -489,6 +505,13 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
         extra = dict(extra)
         docs[opt] = [extra.pop('description')] if 'description' in extra else [f'Field C({opt}).']
         fields[opt] = {'path': opt, 'kind': 'str', **extra}
+    for opt, columns in ov.get('records', {}).items():
+        fields[opt] = {'path': fields[opt]['path'], 'kind': 'records'}
+        docs[opt] = [f'Rows, each with {", ".join(f"C({c}) ({what})" for c, what in columns.items())}.',
+                     'The given rows replace the stored ones.']
+    for opt in ov.get('assigned', []):
+        fields[opt]['assigned'] = True
+        docs[opt] = docs[opt] + ['Chosen by OPNsense when the item is created; use it only with O(match).']
     if key is None and 'name' in fields:
         key = ['name']
     if key is None:
@@ -513,14 +536,15 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
         id=rid, name=name, label=ov.get('label') or f'{module_dir} {snake(item).replace("_", " ")}',
         spec=dict(controller=ctrl_url, item=item, root=root, key=key, apply=apply, fields=fields,
                   **({'create_defaults': ov['create_defaults']} if ov.get('create_defaults') else {}),
+                  **({'listed_when': ov['listed_when']} if ov.get('listed_when') else {}),
                   **({'choices': choices} if choices else {})),
-        docs=docs, path=path,
+        docs=docs, version_added=str(ov.get('version_added', '0.1.0')), path=path,
     )
 
 
 # --- settings (whole-model get/set) --------------------------------------------
 
-def settings_leaves(src, el, overrides, module_dir, prefix='', skipped=None):
+def settings_leaves(src, el, overrides, module_dir, prefix='', skipped=None, include=()):
     """(api path, element, kind) for leaves outside ArrayFields."""
     for c in el:
         if c.tag == 'Constraints':
@@ -529,11 +553,11 @@ def settings_leaves(src, el, overrides, module_dir, prefix='', skipped=None):
         t = c.get('type')
         if t is None:
             if len(c):
-                yield from settings_leaves(src, c, overrides, module_dir, f'{api}.', skipped)
+                yield from settings_leaves(src, c, overrides, module_dir, f'{api}.', skipped, include)
             continue
         if 'ArrayField' in src.field_chain(t.split('\\')[-1], module_dir):
             continue  # item lists have their own modules
-        if c.get('volatile', '').lower() == 'true':
+        if c.get('volatile', '').lower() == 'true' and api not in include:
             skipped.append((api, 'volatile'))
             continue
         try:
@@ -608,7 +632,8 @@ def settings_resources(src: Source, overrides: dict, report: list):
         module_dir = cls.path.parent.parent.name
         forms = src.forms(module_dir)
         skipped, fields, choices, docs = [], {}, {}, {}
-        for api, el, info in settings_leaves(src, items_el, overrides, xml_path.parent.name, skipped=skipped):
+        for api, el, info in settings_leaves(src, items_el, overrides, xml_path.parent.name, skipped=skipped,
+                                             include=ov.get('include_fields', ())):
             parts = [snake(p) for p in api.split('.')]
             if parts[0] in RESERVED:
                 parts[0] = f'{parts[0]}_settings'
@@ -648,7 +673,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
             id=f'{ctrl_url}/get+set', name=ov['name'], label=ov.get('label') or f'{module_dir} settings',
             spec=dict(kind='settings', controller=ctrl_url, root=root, apply=apply, fields=fields,
                       **({'choices': choices} if choices else {})),
-            docs=docs, path=root,
+            docs=docs, version_added=str(ov.get('version_added', '0.1.0')), path=root,
         ))
     return out
 
@@ -666,8 +691,8 @@ def render_settings(res: dict, version: str) -> str:
             node = sect['suboptions']
         kind = f['kind']
         o = {'description': list(res['docs'][opt])}
-        if kind in ('list', 'multiselect'):
-            o['type'], o['elements'] = 'list', 'str'
+        if kind in ('list', 'multiselect', 'records'):
+            o['type'], o['elements'] = 'list', 'dict' if kind == 'records' else 'str'
         else:
             o['type'] = {'bool': 'bool', 'int': 'int', 'float': 'float'}.get(kind, 'str')
         if opt in choices:
@@ -681,7 +706,7 @@ def render_settings(res: dict, version: str) -> str:
     doc = {
         'module': res['name'],
         'short_description': f"Manage {res['label']} on OPNsense",
-        'version_added': '0.1.0',
+        'version_added': res.get('version_added', '0.1.0'),
         'description': [
             f"Manage the settings of C({spec['controller']}) through the OPNsense API "
             f"(C({spec['controller']}/get) and C({spec['controller']}/set)).",
@@ -758,8 +783,8 @@ def render(res: dict, version: str) -> str:
     for opt, f in fields.items():
         kind = f['kind']
         o = {'description': res['docs'][opt]}
-        if kind in ('list', 'multiselect'):
-            o['type'], o['elements'] = 'list', 'str'
+        if kind in ('list', 'multiselect', 'records'):
+            o['type'], o['elements'] = 'list', 'dict' if kind == 'records' else 'str'
         else:
             o['type'] = {'bool': 'bool', 'int': 'int', 'float': 'float'}.get(kind, 'str')
         if opt in choices:
@@ -796,7 +821,7 @@ def render(res: dict, version: str) -> str:
     doc = {
         'module': res['name'],
         'short_description': f"Manage {res['label']} on OPNsense",
-        'version_added': '0.1.0',
+        'version_added': res.get('version_added', '0.1.0'),
         'description': [
             f"Create, update and delete items of C({res['path']}) through the OPNsense API "
             f"(C({spec['controller']}/*{spec['item']})).",

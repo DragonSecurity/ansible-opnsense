@@ -167,7 +167,7 @@ options:
     type: list
     elements: str
     default:
-    - name
+    - description
   reload:
     description:
     - Apply the change to the running system.
@@ -188,7 +188,7 @@ author:
 EXAMPLES = r"""
 - name: Ensure Nginx naxsirule exists
   dragonsecurity.opnsense.nginx_naxsirule:
-    name: true
+    description: example
 """
 
 RETURN = r"""
@@ -204,7 +204,7 @@ SPEC = {
     'controller': 'nginx/settings',
     'item': 'naxsirule',
     'root': 'naxsi_rule',
-    'key': ['name'],
+    'key': ['description'],
     'apply': 'nginx/service/reconfigure',
     'fields': {
         'description': {

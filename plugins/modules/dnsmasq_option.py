@@ -34,22 +34,14 @@ options:
     description:
     - Option
     - DHCPv4 option to offer to the client.
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - ''
-    - optgroup1
-    - optgroup2
-    - optgroup3
   option6:
     description:
     - Option6
     - DHCPv6 option to offer to the client.
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - ''
-    - optgroup1
-    - optgroup2
-    - optgroup3
   interface:
     description:
     - Interface
@@ -183,8 +175,6 @@ SPEC = {
     },
     'choices': {
         'type': ['set', 'match'],
-        'option': ['', 'optgroup1', 'optgroup2', 'optgroup3'],
-        'option6': ['', 'optgroup1', 'optgroup2', 'optgroup3'],
     },
 }
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: interfaces_lagg
-short_description: Manage Interfaces item on OPNsense
+short_description: Manage link aggregations (LAGG) on OPNsense
 version_added: 0.1.0
 description:
 - Create, update and delete items of C(lagg) through the OPNsense API (C(interfaces/lagg_settings/*Item)).
@@ -23,6 +23,7 @@ options:
     description:
     - Device
     - Required by OPNsense when creating.
+    - Chosen by OPNsense when the item is created; use it only with O(match).
     type: str
   members:
     description:
@@ -114,7 +115,7 @@ options:
     type: list
     elements: str
     default:
-    - laggif
+    - descr
   reload:
     description:
     - Apply the change to the running system.
@@ -133,9 +134,9 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Ensure Interfaces item exists
+- name: Ensure link aggregations (LAGG) exists
   dragonsecurity.opnsense.interfaces_lagg:
-    laggif: example
+    descr: example
 """
 
 RETURN = r"""
@@ -151,12 +152,13 @@ SPEC = {
     'controller': 'interfaces/lagg_settings',
     'item': 'Item',
     'root': 'lagg',
-    'key': ['laggif'],
+    'key': ['descr'],
     'apply': 'interfaces/lagg_settings/reconfigure',
     'fields': {
         'laggif': {
             'path': 'laggif',
             'kind': 'str',
+            'assigned': True,
         },
         'members': {
             'path': 'members',

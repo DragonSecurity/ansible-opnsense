@@ -26,6 +26,7 @@ Field kinds:
   list         free-form multi-value (BaseSetField AsList), joined with `sep`
   select       one key of an option list (BaseListField)
   multiselect  several keys of an option list, joined with ","
+  records      rows of a sub-table, as a list of dicts of text values
 select/multiselect accept either the option key or its exact display text;
 with `relation` the diff shows display text instead of uuids.
 """
@@ -63,6 +64,7 @@ class Field:
     secret: bool = False        # write-only: the API does not return the stored value
     sensitive: bool = False     # hidden from logs and diffs
     default: str | None = None  # OPNsense default, used to identify an item when the option is unset
+    assigned: bool = False      # chosen by OPNsense (gif0, bridge1): usable in `match`, never sent
 
 
 @dataclass
@@ -75,6 +77,9 @@ class ResourceSpec:
     fields: dict = field(default_factory=dict)  # option name -> Field
     search: str | None = None           # search verb when not search<Item> (e.g. searchJobs)
     create_defaults: dict = field(default_factory=dict)  # option -> value sent on create when unset
+    # Search leaves stored items out unless a setting has one of some values:
+    # {'get': endpoint, 'path': dotted path, 'values': [...], 'hint': what to do}
+    listed_when: dict | None = None
 
     @classmethod
     def from_dict(cls, data: dict) -> 'ResourceSpec':
@@ -115,6 +120,8 @@ def bury(data: dict, dotted: str, value):
 def from_api(spec: Field, value):
     """Normalize a get<Item> value; returns (value, option map or None)."""
     options = None
+    if spec.kind == 'records':
+        return [{k: str(v) for k, v in row.items()} for row in value or [] if isinstance(row, dict)], None
     if isinstance(value, list) and all(isinstance(v, dict) and 'selected' in v for v in value) \
             and (value or spec.kind in OPTION_KINDS):
         # PHP serialises an option map whose keys are exactly 0..n-1 (or that is
@@ -141,6 +148,8 @@ def from_api(spec: Field, value):
 
 
 def from_param(spec: Field, value):
+    if spec.kind == 'records':
+        return [{k: str(v) for k, v in row.items()} for row in value]
     if spec.kind in LIST_KINDS:
         return [str(v) for v in value]
     if spec.kind == 'bool':
@@ -150,7 +159,9 @@ def from_param(spec: Field, value):
     return value if isinstance(value, str) else str(value)
 
 
-def to_api(spec: Field, value) -> str:
+def to_api(spec: Field, value):
+    if spec.kind == 'records':
+        return value
     if spec.kind == 'list':
         return spec.sep.join(value)
     if spec.kind == 'multiselect':
@@ -244,7 +255,25 @@ class ModelResource:
             raise OPNsenseError(
                 f"{len(found)} items match {want}; add options to `match` to tell them apart"
             )
+        if not found:
+            self.check_listed()
         return found[0] if found else (None, None)
+
+    def hidden_reason(self) -> str | None:
+        """Why search may leave stored items out right now, if it does."""
+        cond = self.spec.listed_when
+        if not cond:
+            return None
+        value = from_api(Field(path=cond['path'], kind='select'), dig(self.client.get(cond['get']), cond['path']))[0]
+        if value in cond['values']:
+            return None
+        return f"OPNsense does not list these items while {cond['path'].split('.')[-1]} is '{value}'; {cond['hint']}"
+
+    def check_listed(self):
+        """Without this a stored but unlisted item looks absent and is added again on every run."""
+        reason = self.hidden_reason()
+        if reason:
+            raise OPNsenseError(reason)
 
     # --- option-list mapping -------------------------------------------------
 
@@ -283,12 +312,25 @@ class ModelResource:
             value = self.module.params.get(opt)
             if value is None and creating:
                 value = self.spec.create_defaults.get(opt)
-            if value is None:
+            if value is None or f.assigned:
                 continue
             if f.secret and not creating and self.update_secrets == 'on_create':
                 continue
             out[opt] = self._map_options(opt, from_param(f, value))
         return out
+
+    def _whole(self, current: dict, changes: dict) -> dict:
+        """The item as the web UI posts it: every current value, with the changes on top.
+
+        Controllers rely on the whole form. Without it, changing the description of
+        an interface group renames the group to nothing in the rules that use it, and
+        changing a WireGuard peer removes it from its instances. Sensitive values stay
+        out: they may come back masked or hashed.
+        """
+        keep = {o: v for o, v in current.items()
+                if not (self.spec.fields[o].secret or self.spec.fields[o].sensitive
+                        or self.spec.fields[o].assigned)}
+        return {**keep, **changes}
 
     def _write(self, verb: str, values: dict, uuid: str | None = None) -> str | None:
         payload = {}
@@ -365,7 +407,7 @@ class ModelResource:
         if changes:
             self.result['changed'] = True
             if not check:
-                self._write('set', changes, uuid)
+                self._write('set', self._whole(current, changes), uuid)
         return self._finish(reload)
 
     def _finish(self, reload: bool) -> dict:

@@ -2100,6 +2100,12 @@ CATALOG = {
                 'kind': 'str',
             },
         },
+        'listed_when': {
+            'get': 'firewall/source_nat/get',
+            'path': 'filter.general.snat_mode',
+            'values': ['hybrid', 'advanced'],
+            'hint': 'set general.snat_mode with firewall_source_nat_settings first',
+        },
     },
     'freeradius_avpair': {
         'controller': 'freeradius/avpair',
@@ -6073,12 +6079,13 @@ CATALOG = {
         'controller': 'interfaces/bridge_settings',
         'item': 'Item',
         'root': 'bridge',
-        'key': ['bridgeif'],
+        'key': ['descr'],
         'apply': 'interfaces/bridge_settings/reconfigure',
         'fields': {
             'bridgeif': {
                 'path': 'bridgeif',
                 'kind': 'str',
+                'assigned': True,
             },
             'members': {
                 'path': 'members',
@@ -6158,7 +6165,7 @@ CATALOG = {
         'controller': 'interfaces/gif_settings',
         'item': 'Item',
         'root': 'gif',
-        'key': ['gifif'],
+        'key': ['descr'],
         'apply': 'interfaces/gif_settings/reconfigure',
         'fields': {
             'if': {
@@ -6172,6 +6179,7 @@ CATALOG = {
             'gifif': {
                 'path': 'gifif',
                 'kind': 'str',
+                'assigned': True,
             },
             'remote_addr': {
                 'path': 'remote-addr',
@@ -6211,7 +6219,7 @@ CATALOG = {
         'controller': 'interfaces/gre_settings',
         'item': 'Item',
         'root': 'gre',
-        'key': ['greif'],
+        'key': ['descr'],
         'apply': 'interfaces/gre_settings/reconfigure',
         'fields': {
             'if': {
@@ -6225,6 +6233,7 @@ CATALOG = {
             'greif': {
                 'path': 'greif',
                 'kind': 'str',
+                'assigned': True,
             },
             'remote_addr': {
                 'path': 'remote-addr',
@@ -6252,12 +6261,13 @@ CATALOG = {
         'controller': 'interfaces/lagg_settings',
         'item': 'Item',
         'root': 'lagg',
-        'key': ['laggif'],
+        'key': ['descr'],
         'apply': 'interfaces/lagg_settings/reconfigure',
         'fields': {
             'laggif': {
                 'path': 'laggif',
                 'kind': 'str',
+                'assigned': True,
             },
             'members': {
                 'path': 'members',
@@ -8394,7 +8404,7 @@ CATALOG = {
             },
             'data': {
                 'path': 'data',
-                'kind': 'str',
+                'kind': 'records',
             },
             'default_action': {
                 'path': 'default_action',
@@ -8690,7 +8700,7 @@ CATALOG = {
         'controller': 'nginx/settings',
         'item': 'naxsirule',
         'root': 'naxsi_rule',
-        'key': ['name'],
+        'key': ['description'],
         'apply': 'nginx/service/reconfigure',
         'fields': {
             'description': {
@@ -9305,7 +9315,7 @@ CATALOG = {
             },
             'data': {
                 'path': 'data',
-                'kind': 'str',
+                'kind': 'records',
             },
         },
     },
@@ -11747,6 +11757,11 @@ CATALOG = {
             'keepalive': {
                 'path': 'keepalive',
                 'kind': 'int',
+            },
+            'servers': {
+                'path': 'servers',
+                'kind': 'multiselect',
+                'relation': True,
             },
             'privkey': {
                 'path': 'privkey',

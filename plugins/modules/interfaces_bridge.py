@@ -9,7 +9,7 @@ from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: interfaces_bridge
-short_description: Manage Interfaces item on OPNsense
+short_description: Manage bridges on OPNsense
 version_added: 0.1.0
 description:
 - Create, update and delete items of C(bridged) through the OPNsense API (C(interfaces/bridge_settings/*Item)).
@@ -23,6 +23,7 @@ options:
     description:
     - Device
     - Required by OPNsense when creating.
+    - Chosen by OPNsense when the item is created; use it only with O(match).
     type: str
   members:
     description:
@@ -169,7 +170,7 @@ options:
     type: list
     elements: str
     default:
-    - bridgeif
+    - descr
   reload:
     description:
     - Apply the change to the running system.
@@ -188,9 +189,9 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Ensure Interfaces item exists
+- name: Ensure bridges exists
   dragonsecurity.opnsense.interfaces_bridge:
-    bridgeif: example
+    descr: example
 """
 
 RETURN = r"""
@@ -206,12 +207,13 @@ SPEC = {
     'controller': 'interfaces/bridge_settings',
     'item': 'Item',
     'root': 'bridge',
-    'key': ['bridgeif'],
+    'key': ['descr'],
     'apply': 'interfaces/bridge_settings/reconfigure',
     'fields': {
         'bridgeif': {
             'path': 'bridgeif',
             'kind': 'str',
+            'assigned': True,
         },
         'members': {
             'path': 'members',

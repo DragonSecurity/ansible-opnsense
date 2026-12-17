@@ -52,6 +52,7 @@ plugins/modules/firewall_group.py validate-modules:missing-gplv3-license # Apach
 plugins/modules/firewall_npt_rule.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/firewall_one_to_one_rule.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/firewall_source_nat_rule.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
+plugins/modules/firewall_source_nat_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/freeradius_avpair.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/freeradius_dhcp.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/freeradius_ldap_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed

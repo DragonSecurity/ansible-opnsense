@@ -12,6 +12,7 @@ The fake reproduces the wire quirks seen on a live 26.7 firewall:
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 
 import pytest
 
@@ -22,7 +23,9 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource i
     ResourceSpec,
     SettingsResource,
     from_api,
+    from_param,
     list_items,
+    to_api,
 )
 
 UUID0 = '00000000-0000-4000-8000-000000000000'
@@ -178,11 +181,17 @@ def test_second_run_is_a_no_op(client):
     assert len(client.posted('reconfigure')) == n
 
 
-def test_update_sends_only_changed_fields(client):
-    ensure(client, name='t1', hosts=['a'], port=1)
+def test_update_sends_the_whole_item_without_secrets(client):
+    # Controllers expect the full form: a group posted without its name is renamed to
+    # nothing in every rule that uses it.
+    ensure(client, name='t1', hosts=['a'], port=1, password='s3cret', categories=['web'])
     r = ensure(client, name='t1', hosts=['a'], port=2)
     assert r['changed']
-    assert client.posted('setItem')[-1][3] == {'thing': {'opts': {'port': '2'}}}
+    assert client.posted('setItem')[-1][3] == {'thing': {
+        'name': 't1', 'kind': 'a', 'enabled': '1', 'hosts': 'a', 'interface': '',
+        'categories': 'c-uuid-1', 'level': '', 'opts': {'port': '2'},
+    }}
+    assert client.items[UUID0]['password'] == 's3cret'
     assert r['diff'] == {'before': {'name': 't1', 'hosts': ['a'], 'port': '1'},
                          'after': {'name': 't1', 'hosts': ['a'], 'port': '2'}}
 
@@ -289,3 +298,37 @@ def test_list_items_in_module_form(client):
     assert [e['name'] for e in list_items(ModelResource(module, SPEC, client), include_system=True)] == ['t1', 'bogons']
     full = list_items(ModelResource(module, SPEC, client), omit_defaults=False)
     assert 'password' not in full[0] and 'level' in full[0]
+
+
+# --- values OPNsense chooses, rows, items hidden from search ----------------------
+
+def test_assigned_option_is_matched_but_never_sent(client):
+    fields = dict(SPEC.fields, hosts=Field(path='hosts', kind='str', assigned=True))
+    spec = replace(SPEC, fields=fields)
+    module = FakeModule(name='t1', hosts='gif7')
+    ModelResource(module, spec, client).ensure()
+    assert 'hosts' not in client.items[UUID0]
+    assert not ModelResource(module, spec, client).ensure()['changed']  # not a difference either
+    client.items[UUID0]['hosts'] = 'gif0'
+    module = FakeModule(hosts='gif0', enabled=False)
+    r = ModelResource(module, spec, client, match=['hosts']).ensure()
+    assert r['changed'] and r['uuid'] == UUID0
+    assert 'hosts' not in client.posted('setItem')[-1][3]['thing']
+
+
+def test_items_hidden_by_a_setting_are_an_error_not_a_duplicate(client):
+    spec = replace(SPEC, listed_when={'get': 'test/settings/get', 'path': 'testmodel.general.mode',
+                                      'values': ['manual'], 'hint': 'set it first'})
+    with pytest.raises(OPNsenseError, match="while mode is 'x'; set it first"):
+        ModelResource(FakeModule(name='t1'), spec, client).ensure()
+    assert not client.items
+    client.settings['general']['mode'] = 'manual'
+    assert ModelResource(FakeModule(name='t1'), spec, client).ensure()['changed']
+
+
+def test_records_are_compared_and_sent_as_rows():
+    f = Field(path='data', kind='records')
+    rows, options = from_api(f, [{'network': '192.0.2.0/24', 'action': 'allow'}])
+    assert options is None and rows == from_param(f, [{'network': '192.0.2.0/24', 'action': 'allow'}])
+    assert to_api(f, rows) == rows
+    assert from_api(f, '') == ([], None)

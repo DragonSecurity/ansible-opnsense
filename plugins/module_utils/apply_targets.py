@@ -56,6 +56,7 @@ TARGETS = {
     'firewall_npt_rule': 'firewall/npt/apply',
     'firewall_one_to_one_rule': 'firewall/one_to_one/apply',
     'firewall_source_nat_rule': 'firewall/source_nat/apply',
+    'firewall_source_nat_settings': 'firewall/source_nat/apply',
     'freeradius_avpair': 'freeradius/service/reconfigure',
     'freeradius_dhcp': 'freeradius/service/reconfigure',
     'freeradius_ldap_settings': 'freeradius/service/reconfigure',

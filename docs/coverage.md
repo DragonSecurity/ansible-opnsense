@@ -1,6 +1,6 @@
 # Coverage (OPNsense 26.7.11)
 
-270 modules generated. Hand-written: item_info, ping, plugin, reload.
+271 modules generated. Hand-written: item_info, ping, plugin, reload.
 
 | Module | Endpoint | Identified by | Applied with |
 |---|---|---|---|
@@ -58,6 +58,7 @@
 | `firewall_npt_rule` | `firewall/npt/*Rule` | description | `firewall/npt/apply` |
 | `firewall_one_to_one_rule` | `firewall/one_to_one/*Rule` | description | `firewall/one_to_one/apply` |
 | `firewall_source_nat_rule` | `firewall/source_nat/*Rule` | description | `firewall/source_nat/apply` |
+| `firewall_source_nat_settings` | `firewall/source_nat/get+set` | _settings_ | `firewall/source_nat/apply` |
 | `freeradius_avpair` | `freeradius/avpair/*Avpair` | name | `freeradius/service/reconfigure` |
 | `freeradius_dhcp` | `freeradius/dhcp/*Dhcp` | _`match` required_ | `freeradius/service/reconfigure` |
 | `freeradius_ldap_settings` | `freeradius/ldap/get+set` | _settings_ | `freeradius/service/reconfigure` |
@@ -116,10 +117,10 @@
 | `ids_settings` | `ids/settings/get+set` | _settings_ | `ids/service/reconfigure` |
 | `ids_user_rule` | `ids/settings/*UserRule` | description | `ids/service/reconfigure` |
 | `interfaces_assignment` | `interfaces/assignment/*Item` | descr | `interfaces/assignment/reconfigure` |
-| `interfaces_bridge` | `interfaces/bridge_settings/*Item` | bridgeif | `interfaces/bridge_settings/reconfigure` |
-| `interfaces_gif` | `interfaces/gif_settings/*Item` | gifif | `interfaces/gif_settings/reconfigure` |
-| `interfaces_gre` | `interfaces/gre_settings/*Item` | greif | `interfaces/gre_settings/reconfigure` |
-| `interfaces_lagg` | `interfaces/lagg_settings/*Item` | laggif | `interfaces/lagg_settings/reconfigure` |
+| `interfaces_bridge` | `interfaces/bridge_settings/*Item` | descr | `interfaces/bridge_settings/reconfigure` |
+| `interfaces_gif` | `interfaces/gif_settings/*Item` | descr | `interfaces/gif_settings/reconfigure` |
+| `interfaces_gre` | `interfaces/gre_settings/*Item` | descr | `interfaces/gre_settings/reconfigure` |
+| `interfaces_lagg` | `interfaces/lagg_settings/*Item` | descr | `interfaces/lagg_settings/reconfigure` |
 | `interfaces_loopback` | `interfaces/loopback_settings/*Item` | description | `interfaces/loopback_settings/reconfigure` |
 | `interfaces_neighbor` | `interfaces/neighbor_settings/*Item` | ipaddress | `interfaces/neighbor_settings/reconfigure` |
 | `interfaces_settings` | `interfaces/settings/get+set` | _settings_ | `interfaces/settings/reconfigure` |
@@ -180,7 +181,7 @@
 | `nginx_limit_request_connection` | `nginx/settings/*limitRequestConnection` | description | `nginx/service/reconfigure` |
 | `nginx_limit_zone` | `nginx/settings/*limitZone` | description | `nginx/service/reconfigure` |
 | `nginx_location` | `nginx/settings/*location` | description | `nginx/service/reconfigure` |
-| `nginx_naxsirule` | `nginx/settings/*naxsirule` | name | `nginx/service/reconfigure` |
+| `nginx_naxsirule` | `nginx/settings/*naxsirule` | description | `nginx/service/reconfigure` |
 | `nginx_proxy_cache_valid` | `nginx/settings/*proxyCacheValid` | description | `nginx/service/reconfigure` |
 | `nginx_resolver` | `nginx/settings/*resolver` | description | `nginx/service/reconfigure` |
 | `nginx_security_header` | `nginx/settings/*securityHeader` | description | `nginx/service/reconfigure` |
@@ -368,14 +369,12 @@
 | `ndpproxy/general/Alias` | note | identified by description (no natural key in the model) |
 | `nginx/settings/httprewrite` | note | identified by description (no natural key in the model) |
 | `nginx/settings/httpserver` | note | no natural key: the module requires `match` |
-| `nginx/settings/ipacl` | note | identified by description (no natural key in the model) |
 | `nginx/settings/limitRequestConnection` | note | identified by description (no natural key in the model) |
 | `nginx/settings/limitZone` | note | identified by description (no natural key in the model) |
 | `nginx/settings/location` | note | identified by description (no natural key in the model) |
 | `nginx/settings/proxyCacheValid` | note | identified by description (no natural key in the model) |
 | `nginx/settings/resolver` | note | identified by description (no natural key in the model) |
 | `nginx/settings/securityHeader` | note | identified by description (no natural key in the model) |
-| `nginx/settings/snifwd` | note | identified by description (no natural key in the model) |
 | `nginx/settings/streamserver` | note | no natural key: the module requires `match` |
 | `nginx/settings/syslogTarget` | note | identified by description (no natural key in the model) |
 | `nginx/settings/tlsFingerprint` | note | identified by description (no natural key in the model) |
@@ -452,7 +451,6 @@
 | `unbound/settings/HostOverride` | field skipped | aliases: volatile |
 | `unbound/settings/Nameservers` | skipped | no search/add/set/del endpoint |
 | `wireguard/client/Client` | field skipped | endpoint: volatile |
-| `wireguard/client/Client` | field skipped | servers: volatile |
 | `wireguard/client/ClientBuilder` | skipped | no search/set/del endpoint |
 | `wireguard/client/ServerInfo` | skipped | no search/add/set/del endpoint |
 | `wireguard/server/Server` | field skipped | cnfFilename: volatile |

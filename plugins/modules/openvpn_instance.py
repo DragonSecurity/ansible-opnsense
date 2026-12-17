@@ -274,8 +274,25 @@ options:
     type: list
     elements: str
     choices:
-    - Recommended
-    - Legacy
+    - AES-128-GCM
+    - AES-192-GCM
+    - AES-256-GCM
+    - CHACHA20-POLY1305
+    - AES-128-CBC
+    - AES-192-CBC
+    - AES-256-CBC
+    - AES-128-CFB
+    - AES-192-CFB
+    - AES-256-CFB
+    - AES-128-CFB1
+    - AES-192-CFB1
+    - AES-256-CFB1
+    - AES-128-CFB8
+    - AES-192-CFB8
+    - AES-256-CFB8
+    - AES-128-OFB
+    - AES-192-OFB
+    - AES-256-OFB
   data_ciphers_fallback:
     description:
     - Data Ciphers Fallback
@@ -286,8 +303,25 @@ options:
     type: str
     choices:
     - ''
-    - Recommended
-    - Legacy
+    - AES-128-GCM
+    - AES-192-GCM
+    - AES-256-GCM
+    - CHACHA20-POLY1305
+    - AES-128-CBC
+    - AES-192-CBC
+    - AES-256-CBC
+    - AES-128-CFB
+    - AES-192-CFB
+    - AES-256-CFB
+    - AES-128-CFB1
+    - AES-192-CFB1
+    - AES-256-CFB1
+    - AES-128-CFB8
+    - AES-192-CFB8
+    - AES-256-CFB8
+    - AES-128-OFB
+    - AES-192-OFB
+    - AES-256-OFB
   tls_key:
     description:
     - TLS static key
@@ -900,8 +934,49 @@ SPEC = {
             'whirlpool',
             'none',
         ],
-        'data_ciphers': ['Recommended', 'Legacy'],
-        'data_ciphers_fallback': ['', 'Recommended', 'Legacy'],
+        'data_ciphers': [
+            'AES-128-GCM',
+            'AES-192-GCM',
+            'AES-256-GCM',
+            'CHACHA20-POLY1305',
+            'AES-128-CBC',
+            'AES-192-CBC',
+            'AES-256-CBC',
+            'AES-128-CFB',
+            'AES-192-CFB',
+            'AES-256-CFB',
+            'AES-128-CFB1',
+            'AES-192-CFB1',
+            'AES-256-CFB1',
+            'AES-128-CFB8',
+            'AES-192-CFB8',
+            'AES-256-CFB8',
+            'AES-128-OFB',
+            'AES-192-OFB',
+            'AES-256-OFB',
+        ],
+        'data_ciphers_fallback': [
+            '',
+            'AES-128-GCM',
+            'AES-192-GCM',
+            'AES-256-GCM',
+            'CHACHA20-POLY1305',
+            'AES-128-CBC',
+            'AES-192-CBC',
+            'AES-256-CBC',
+            'AES-128-CFB',
+            'AES-192-CFB',
+            'AES-256-CFB',
+            'AES-128-CFB1',
+            'AES-192-CFB1',
+            'AES-256-CFB1',
+            'AES-128-CFB8',
+            'AES-192-CFB8',
+            'AES-256-CFB8',
+            'AES-128-OFB',
+            'AES-192-OFB',
+            'AES-256-OFB',
+        ],
         'various_flags': [
             'block-ipv6',
             'client-to-client',
