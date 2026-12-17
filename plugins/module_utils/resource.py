@@ -232,7 +232,8 @@ class ModelResource:
     def read(self, uuid: str | None = None) -> dict:
         """Read one item (or, without uuid, the blank template)."""
         data = self.client.get(self._path('get'), *([uuid] if uuid else []))
-        item = data.get(self.spec.root) if isinstance(data, dict) and self.spec.root else data
+        # A root may be dotted: the proxy PAC endpoints answer {"pac": {"match": {...}}}.
+        item = dig(data, self.spec.root) if self.spec.root else data
         if not isinstance(item, dict) or not item:
             raise ItemNotFound(f"{self._path('get')}{'/' + uuid if uuid else ''} returned no item")
         current = {}
@@ -318,7 +319,11 @@ class ModelResource:
         values = value if isinstance(value, list) else [value]
         out = []
         for v in values:
-            keys = [k for k, display in options.items() if display == v] if v not in options else []
+            keys = []
+            if v not in options:
+                keys = [k for k, display in options.items() if display == v]
+                if not keys:  # composite names such as "%s %s" leave stray spaces
+                    keys = [k for k, display in options.items() if ' '.join(display.split()) == ' '.join(str(v).split())]
             out.append(keys[0] if len(keys) == 1 else v)
         return out if isinstance(value, list) else out[0]
 
@@ -364,7 +369,10 @@ class ModelResource:
         for opt, value in values.items():
             f = self.spec.fields[opt]
             bury(payload, f.path, to_api(f, value))
-        body = {self.spec.root: payload} if self.spec.root else payload
+        body = payload
+        if self.spec.root:
+            body = {}
+            bury(body, self.spec.root, payload)
         resp = self.client.post(self._path(verb), *([uuid] if uuid else []), data=body)
         self._check(resp, verb)
         return resp.get('uuid', uuid)
@@ -377,7 +385,7 @@ class ModelResource:
             return
         validations = resp.get('validations') if isinstance(resp, dict) else None
         if validations:
-            prefix = f'{self.spec.root}.' if self.spec.root else ''
+            prefix = f"{self.spec.root.rsplit('.', 1)[-1]}." if self.spec.root else ''
             path_to_opt = {f.path: o for o, f in self.spec.fields.items()}
             msgs = []
             for name, msg in validations.items():
@@ -387,6 +395,14 @@ class ModelResource:
                 msgs.append(f'{path_to_opt.get(short, short)}: {msg}')
             raise OPNsenseError(f'{verb}{self._suffix()} rejected: ' + '; '.join(msgs))
         raise OPNsenseError(f'{verb}{self._suffix()} failed: {resp}')
+
+    def _delete(self, uuid: str):
+        resp = self.client.post(self._path('del'), uuid)
+        # Some plugin controllers (os-wol 26.7) delete but forget to return the result:
+        # an empty answer is accepted when the item is gone.
+        if not resp and self.find()[0] is None:
+            return
+        self._check(resp, 'del')
 
     def apply(self):
         if self.spec.apply:
@@ -401,7 +417,7 @@ class ModelResource:
 
     def ensure(self, state: str = 'present', reload: bool = True) -> dict:
         check = self.module.check_mode
-        self.read()  # template: option lists for mapping names to keys
+        blank = self.read()  # the empty form; also the option lists for mapping names to keys
         uuid, current = self.find()
 
         if state == 'absent':
@@ -409,7 +425,7 @@ class ModelResource:
                 self.result.update(changed=True, uuid=uuid)
                 self.result['diff']['before'] = self._shown(current)
                 if not check:
-                    self._check(self.client.post(self._path('del'), uuid), 'del')
+                    self._delete(uuid)
             return self._finish(reload)
 
         if uuid is None:
@@ -417,7 +433,9 @@ class ModelResource:
             self.result['changed'] = True
             self.result['diff']['after'] = self._shown(want)
             if not check:
-                uuid = self._write('add', want)
+                # The web UI posts the whole form; some models only validate because of it
+                # (os-nginx defaults verify_client to "Off" where the option is "off").
+                uuid = self._write('add', self._whole(blank, want))
             self.result['uuid'] = uuid
             return self._finish(reload)
 

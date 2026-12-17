@@ -198,6 +198,7 @@ plugin_resources:
   postfix/recipientbcc/Recipientbcc:      {name: postfix_recipient_bcc, key: [from]}
   postfix/sender/Sender:                  {key: [address]}
   postfix/senderbcc/Senderbcc:            {name: postfix_sender_bcc, key: [from]}
+  proxy/settings/PacRule:                 {version_added: 0.4.0}   # its add endpoint is spelt addPACRule
   postfix/sendercanonical/Sendercanonical: {name: postfix_sender_canonical, key: [from]}
   netsnmp/user/User:                      {key: [username]}
   zabbixagent/settings/Alias:             {key: [key]}

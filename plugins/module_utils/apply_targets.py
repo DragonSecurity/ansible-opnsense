@@ -214,6 +214,7 @@ TARGETS = {
     'proxy_acl_policy': 'proxy/acl/apply',
     'proxy_pac_match': 'proxy/service/reconfigure',
     'proxy_pac_proxy': 'proxy/service/reconfigure',
+    'proxy_pac_rule': 'proxy/service/reconfigure',
     'proxy_remote_blacklist': 'proxy/service/reconfigure',
     'proxy_settings': 'proxy/service/reconfigure',
     'puppetagent_settings': 'puppetagent/service/reconfigure',

@@ -335,6 +335,36 @@ def collect_fields(src, item_el, overrides, prefix='', skipped=None, module_dir=
 
 # --- resources ----------------------------------------------------------------
 
+def write_only(src, el, model_dir: str) -> bool:
+    """OPNsense never returns the value of an UpdateOnlyTextField."""
+    return 'UpdateOnlyTextField' in src.field_chain(el.get('type', '').split('\\')[-1], model_dir)
+
+
+class NoCaseDict(dict):
+    """PHP method names ignore case: addPACRuleAction serves addPacRule."""
+
+    def __init__(self):
+        super().__init__()
+        self._lower = {}
+
+    def __setitem__(self, key, value):
+        old = self._lower.get(key.lower())
+        if old is not None and old != key:
+            super().__delitem__(old)
+        self._lower[key.lower()] = key
+        super().__setitem__(key, value)
+
+    def update(self, other):
+        for key, value in other.items():
+            self[key] = value
+
+    def __contains__(self, key):
+        return isinstance(key, str) and key.lower() in self._lower
+
+    def __getitem__(self, key):
+        return super().__getitem__(self._lower[key.lower()])
+
+
 def find_base_call(body: str, fn: str):
     m = re.search(fn + r'\(\s*[\'"]([\w.]+)[\'"]\s*,\s*[\'"]([\w.]+)[\'"]', body)
     return (m.group(1), m.group(2)) if m else None
@@ -375,7 +405,7 @@ def resources(src: Source, overrides: dict):
         names = {c.name for c in chain}
         if 'ApiMutableModelControllerBase' not in names:
             continue
-        methods, props = {}, {}
+        methods, props = NoCaseDict(), {}
         for c in reversed(chain):
             methods.update(c.methods)
             props.update(c.props)
@@ -386,7 +416,7 @@ def resources(src: Source, overrides: dict):
 
         # Actions the controller itself defines (the Base classes' getAction/setAction
         # are the whole-model settings endpoints, not items).
-        own = {}
+        own = NoCaseDict()
         for c in reversed(chain):
             if c.namespace != 'OPNsense\\Base':
                 own.update(c.methods)
@@ -415,6 +445,10 @@ def resources(src: Source, overrides: dict):
                 report.append((rid, 'skipped', 'could not read the model path from the controller'))
                 continue
             root, path = call
+            # return ["pac" => $this->getBase('match', ...)]: the item sits below "pac"
+            wrapper = re.search(r'[\'"](\w+)[\'"]\s*=>\s*\$this->getBase\(', methods[f'get{item}Action'])
+            if wrapper:
+                root = f'{wrapper.group(1)}.{root}'
             model_class = props.get('internalModelClass')
             xml_path = src.model_xml(model_class) if model_class else None
             if not xml_path:
@@ -468,7 +502,7 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
             opt = f'{snake(root)}_{opt}'
         form = forms.get(f'{root}.{api}', {})
         f = {'path': api, **info}
-        if form.get('type') == 'password':
+        if form.get('type') == 'password' or write_only(src, el, model_dir):
             f['secret'] = True
         if f.get('secret') or (SENSITIVE.search(opt) and not NOT_SENSITIVE.search(opt)):
             f['sensitive'] = True
@@ -609,7 +643,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
         chain = src.chain(cls)
         if 'ApiMutableModelControllerBase' not in {c.name for c in chain}:
             continue
-        own = {}
+        own = NoCaseDict()
         for c in reversed(chain):
             if c.namespace != 'OPNsense\\Base':
                 own.update(c.methods)
@@ -657,7 +691,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
             f = {'path': api, **info}
             f.pop('auto', None)
             form = forms.get(f'{root}.{api}') or forms.get(api) or {}
-            if form.get('type') == 'password':
+            if form.get('type') == 'password' or write_only(src, el, xml_path.parent.name):
                 f['secret'] = True
             if f.get('secret') or (SENSITIVE.search(parts[-1]) and not NOT_SENSITIVE.search(parts[-1])):
                 f['sensitive'] = True

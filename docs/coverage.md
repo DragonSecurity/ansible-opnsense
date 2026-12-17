@@ -1,6 +1,6 @@
 # Coverage (OPNsense 26.7.11)
 
-271 modules generated. Hand-written: firmware, item_info, ping, plugin, reload, snapshot.
+272 modules generated. Hand-written: firmware, item_info, ping, plugin, reload, snapshot.
 
 | Module | Endpoint | Identified by | Applied with |
 |---|---|---|---|
@@ -216,6 +216,7 @@
 | `proxy_acl_policy` | `proxy/acl/*Policy` | description | `proxy/acl/apply` |
 | `proxy_pac_match` | `proxy/settings/*PacMatch` | name | `proxy/service/reconfigure` |
 | `proxy_pac_proxy` | `proxy/settings/*PacProxy` | name | `proxy/service/reconfigure` |
+| `proxy_pac_rule` | `proxy/settings/*PacRule` | description | `proxy/service/reconfigure` |
 | `proxy_remote_blacklist` | `proxy/settings/*RemoteBlacklist` | filename | `proxy/service/reconfigure` |
 | `proxy_settings` | `proxy/settings/get+set` | _settings_ | `proxy/service/reconfigure` |
 | `proxysso_settings` | `proxysso/settings/get+set` | _settings_ | `-` |
@@ -382,7 +383,7 @@
 | `nginx/settings/upstreamserver` | note | identified by description (no natural key in the model) |
 | `proxy/acl/CustomPolicy` | note | identified by description (no natural key in the model) |
 | `proxy/acl/Policy` | note | identified by description (no natural key in the model) |
-| `proxy/settings/PacRule` | skipped | no add endpoint |
+| `proxy/settings/PacRule` | note | identified by description (no natural key in the model) |
 | `quagga/bfd/Neighbor` | note | identified by description (no natural key in the model) |
 | `quagga/bgp/Aspath` | note | identified by description (no natural key in the model) |
 | `quagga/bgp/Communitylist` | note | identified by description (no natural key in the model) |

@@ -214,6 +214,7 @@ plugins/modules/proxy_acl_custom_policy.py validate-modules:missing-gplv3-licens
 plugins/modules/proxy_acl_policy.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/proxy_pac_match.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/proxy_pac_proxy.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
+plugins/modules/proxy_pac_rule.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/proxy_remote_blacklist.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/proxy_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/proxysso_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed

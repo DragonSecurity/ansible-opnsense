@@ -43,6 +43,8 @@ options:
     - Enter a password. It will be hashed with the selected algorithm. It can only be set and changed
       but will not be visible anymore.
     - Required by OPNsense when creating.
+    - 'Write-only: OPNsense does not return it, so it is sent on create and, with O(update_secrets=always),
+      on every run.'
     type: str
   description:
     description:
@@ -71,6 +73,15 @@ options:
     - Set V(false) when changing many items and apply once at the end.
     type: bool
     default: true
+  update_secrets:
+    description:
+    - V(on_create) sends write-only options only when creating the item.
+    - V(always) also sends them on every run, which then always reports a change.
+    type: str
+    choices:
+    - always
+    - on_create
+    default: on_create
 attributes:
   check_mode:
     support: full
@@ -115,6 +126,8 @@ SPEC = {
         'basicauthpass': {
             'path': 'basicauthpass',
             'kind': 'str',
+            'secret': True,
+            'sensitive': True,
         },
         'description': {
             'path': 'description',

@@ -31,7 +31,7 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource i
 )
 
 UUID0 = '00000000-0000-4000-8000-000000000000'
-CATEGORIES = {'c-uuid-1': 'web', 'c-uuid-2': 'dns'}
+CATEGORIES = {'c-uuid-1': 'web', 'c-uuid-2': 'dns', 'c-uuid-3': 'mail.example '}  # "%s %s" without port
 INTERFACES = {'lan': 'LAN', 'wan': 'WAN'}
 LEVELS = ['low', 'mid', 'high']  # keys 0..2 -> serialised as a JSON array
 
@@ -66,6 +66,8 @@ class FakeClient:
         self.settings = {'general': {'port': '53', 'mode': 'x'}}
         self.calls = []
         self.automatic = set()  # search rows get<Item> cannot return
+        self.silent_delete = False  # delItem answers {} (os-wol)
+        self.undeletable = None
 
     def _render(self, raw: dict) -> dict:
         level = raw.get('level', '')
@@ -110,8 +112,9 @@ class FakeClient:
                 merged[k] = dict(merged.get(k, {}), **v) if isinstance(v, dict) else v
             return {'result': 'saved'}
         if verb == 'delItem':
-            del self.items[args[0]]
-            return {'result': 'deleted'}
+            if args[0] != self.undeletable:
+                del self.items[args[0]]
+            return {} if self.silent_delete else {'result': 'deleted'}
         if verb == 'set':
             for section, values in data['testmodel'].items():
                 self.settings[section].update(values)
@@ -164,12 +167,17 @@ def test_free_form_list_splits_on_separator():
 def test_create_sends_defaults_and_maps_display_names(client):
     r = ensure(client, name='t1', hosts=['10.0.0.1'], interface=['LAN'], categories=['web'], port=8080)
     assert r['changed'] and r['uuid'] == UUID0
-    assert client.items[UUID0] == {
-        'name': 't1', 'enabled': '1', 'hosts': '10.0.0.1', 'interface': 'lan',
-        'categories': 'c-uuid-1', 'opts': {'port': '8080'},
+    assert client.items[UUID0] == {  # the whole form, as the web UI posts it
+        'name': 't1', 'kind': 'a', 'enabled': '1', 'hosts': '10.0.0.1', 'interface': 'lan',
+        'categories': 'c-uuid-1', 'level': '', 'opts': {'port': '8080'},
     }
     assert r['diff']['after']['categories'] == ['web']  # relation shown by name
     assert client.posted('reconfigure')
+
+
+def test_composite_display_names_ignore_stray_spaces(client):
+    ensure(client, name='t1', categories=['mail.example', 'web'])
+    assert client.items[UUID0]['categories'] == 'c-uuid-3,c-uuid-1'
 
 
 def test_second_run_is_a_no_op(client):
@@ -221,6 +229,16 @@ def test_delete_and_absent_again(client):
     assert ensure(client, state='absent', name='t1')['changed']
     assert not client.items
     assert not ensure(client, state='absent', name='t1')['changed']
+
+
+def test_silent_delete_is_checked_by_looking(client):
+    ensure(client, name='t1')
+    client.silent_delete = True
+    assert ensure(client, state='absent', name='t1')['changed']
+    ensure(client, name='t1')
+    client.undeletable = UUID0
+    with pytest.raises(OPNsenseError, match='delItem failed'):
+        ensure(client, state='absent', name='t1')
 
 
 def test_write_only_secret_sent_on_create_only(client):

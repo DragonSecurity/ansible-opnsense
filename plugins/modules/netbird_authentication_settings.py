@@ -30,6 +30,7 @@ options:
     description:
     - Setup Key
     - Set the authentication setup key
+    - 'Write-only: OPNsense does not return it, so setting it always reports a change.'
     type: str
   reload:
     description:
@@ -75,6 +76,7 @@ SPEC = {
         'setup_key': {
             'path': 'setupKey',
             'kind': 'str',
+            'secret': True,
             'sensitive': True,
         },
     },

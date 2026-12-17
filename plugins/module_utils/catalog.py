@@ -316,6 +316,8 @@ CATALOG = {
             'basicauthpass': {
                 'path': 'basicauthpass',
                 'kind': 'str',
+                'secret': True,
+                'sensitive': True,
             },
             'description': {
                 'path': 'description',
@@ -10266,7 +10268,7 @@ CATALOG = {
     'proxy_pac_match': {
         'controller': 'proxy/settings',
         'item': 'PacMatch',
-        'root': 'match',
+        'root': 'pac.match',
         'key': ['name'],
         'apply': 'proxy/service/reconfigure',
         'fields': {
@@ -10335,7 +10337,7 @@ CATALOG = {
     'proxy_pac_proxy': {
         'controller': 'proxy/settings',
         'item': 'PacProxy',
-        'root': 'proxy',
+        'root': 'pac.proxy',
         'key': ['name'],
         'apply': 'proxy/service/reconfigure',
         'fields': {
@@ -10354,6 +10356,41 @@ CATALOG = {
             'description': {
                 'path': 'description',
                 'kind': 'str',
+            },
+        },
+    },
+    'proxy_pac_rule': {
+        'controller': 'proxy/settings',
+        'item': 'PacRule',
+        'root': 'pac.rule',
+        'key': ['description'],
+        'apply': 'proxy/service/reconfigure',
+        'fields': {
+            'enabled': {
+                'path': 'enabled',
+                'kind': 'bool',
+            },
+            'description': {
+                'path': 'description',
+                'kind': 'str',
+            },
+            'matches': {
+                'path': 'matches',
+                'kind': 'multiselect',
+                'relation': True,
+            },
+            'join_type': {
+                'path': 'join_type',
+                'kind': 'select',
+            },
+            'match_type': {
+                'path': 'match_type',
+                'kind': 'select',
+            },
+            'proxies': {
+                'path': 'proxies',
+                'kind': 'multiselect',
+                'relation': True,
             },
         },
     },

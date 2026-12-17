@@ -220,6 +220,7 @@ action_groups:
   - proxy_acl_policy
   - proxy_pac_match
   - proxy_pac_proxy
+  - proxy_pac_rule
   - proxy_remote_blacklist
   - proxy_settings
   - proxysso_settings
