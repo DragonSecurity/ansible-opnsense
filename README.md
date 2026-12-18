@@ -191,11 +191,11 @@ rejected or the API user lacks a privilege:
 * **No rule rollback.** OPNsense 26.7 removed the filter savepoint/rollback API,
   so a rule that cuts off the API cannot be undone automatically. Test rule
   changes with `--check --diff` and keep console access.
-* **Tested live, all but three.** Every module has run against a 26.7.11
+* **Tested live, all but two.** Every module has run against a 26.7.11
   firewall with its plugin installed: create, read back, update and delete for
-  items, change and restore for settings pages. Not run: `interfaces_lagg` and
-  `interfaces_wireless` (need spare or wireless network cards) and `bind_record`
-  (needs a zone, which no module manages yet).
+  items, change and restore for settings pages. Not run: `interfaces_wireless`
+  (needs a wireless card) and `bind_record` (needs a zone, which no module
+  manages yet).
 * **Plugin quirks the modules cannot fix.** os-nginx 26.7 leaves the old rows
   behind on every edit of an SNI forward or IP ACL, and they keep the upstream
   they name from being deleted. Some settings pages (Beats, Cloudflared) accept
