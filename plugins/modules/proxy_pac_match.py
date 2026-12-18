@@ -21,19 +21,26 @@ extends_documentation_fragment:
 options:
   name:
     description:
+    - Name
+    - Select a name for this match.
     - Required by OPNsense when creating.
     type: str
   description:
     description:
-    - Model field C(description).
+    - Description
+    - Enter a description for this rule. The description should help you to identify this rule.
     type: str
   negate:
     description:
+    - Negate
+    - Negate this match. For example you can match if a host is not inside a network.
     - Required by OPNsense when creating.
     - 'OPNsense default: C(0).'
     type: bool
   match_type:
     description:
+    - Match Type
+    - Select the type of the match. Depending on the match, you will need different arguments.
     - Required by OPNsense when creating.
     type: str
     choices:
@@ -50,34 +57,43 @@ options:
     - time_range
   hostname:
     description:
-    - Model field C(hostname).
+    - Host Pattern
+    - Enter a hostname pattern like *.opnsense.org.
     type: str
   url:
     description:
-    - Model field C(url).
+    - URL Pattern
+    - Enter a URL pattern like forum.opnsense.org/index*.
     type: str
   network:
     description:
-    - Model field C(network).
+    - Network
+    - Enter the network address to match in CIDR notation for example like 127.0.0.1/8 or ::1/128
     type: str
   domain_level_from:
     description:
-    - Model field C(domain_level_from).
+    - Domain Level From
+    - Enter the minimum amount of dots in the domain name.
     type: int
   domain_level_to:
     description:
-    - Model field C(domain_level_to).
+    - Domain Level To
+    - Enter the maximum amount of dots in the domain name.
     type: int
   time_from:
     description:
-    - Model field C(time_from).
+    - Beginning Hour
+    - Enter start hour (minimum 0).
     type: int
   time_to:
     description:
-    - Model field C(time_to).
+    - Last Hour
+    - Enter the end time (maximum 23, minimum 0 or start time).
     type: int
   date_from:
     description:
+    - From Month
+    - Enter the first month.
     - Required by OPNsense when creating.
     type: str
     choices:
@@ -95,6 +111,8 @@ options:
     - DEC
   date_to:
     description:
+    - To Month
+    - Enter the last month (maximum December, minimum January or From Month).
     - Required by OPNsense when creating.
     type: str
     choices:
@@ -112,6 +130,8 @@ options:
     - DEC
   weekday_from:
     description:
+    - From Day
+    - Enter the first day of the week.
     - Required by OPNsense when creating.
     type: str
     choices:
@@ -124,6 +144,8 @@ options:
     - SUN
   weekday_to:
     description:
+    - To Day
+    - Enter the last day of the week.
     - Required by OPNsense when creating.
     type: str
     choices:
@@ -185,7 +207,7 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.runner imp
 SPEC = {
     'controller': 'proxy/settings',
     'item': 'PacMatch',
-    'root': 'match',
+    'root': 'pac.match',
     'key': ['name'],
     'apply': 'proxy/service/reconfigure',
     'fields': {

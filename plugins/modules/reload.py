@@ -59,6 +59,7 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.api import
 )
 
 from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.apply_targets import TARGETS
+from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource import apply_config
 
 
 def main():
@@ -78,13 +79,10 @@ def main():
         module.exit_json(changed=True)
 
     try:
-        resp = OPNsenseClient(module).post(TARGETS[target])
+        resp = apply_config(OPNsenseClient(module), TARGETS[target])
     except OPNsenseError as err:
         module.fail_json(msg=str(err))
 
-    status = str(resp.get('status', '')).strip().lower()
-    if status and status not in ('ok', 'done'):
-        module.fail_json(msg=f'reconfigure returned: {resp}', response=resp)
     module.exit_json(changed=True, response=resp)
 
 

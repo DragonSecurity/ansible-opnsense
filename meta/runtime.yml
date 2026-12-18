@@ -58,6 +58,8 @@ action_groups:
   - firewall_npt_rule
   - firewall_one_to_one_rule
   - firewall_source_nat_rule
+  - firewall_source_nat_settings
+  - firmware
   - freeradius_avpair
   - freeradius_dhcp
   - freeradius_ldap_settings
@@ -218,6 +220,7 @@ action_groups:
   - proxy_acl_policy
   - proxy_pac_match
   - proxy_pac_proxy
+  - proxy_pac_rule
   - proxy_remote_blacklist
   - proxy_settings
   - proxysso_settings
@@ -237,6 +240,7 @@ action_groups:
   - rspamd_settings
   - shadowsocks_local_settings
   - shadowsocks_settings
+  - snapshot
   - stunnel_services
   - stunnel_services_settings
   - syslog_destination

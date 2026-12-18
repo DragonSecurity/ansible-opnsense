@@ -147,8 +147,31 @@ options:
     type: list
     elements: str
     choices:
-    - Common
-    - Deprecated
+    - echoreq
+    - echorep
+    - unreach
+    - redir
+    - routeradv
+    - routersol
+    - timex
+    - paramprob
+    - timereq
+    - timerep
+    - photuris
+    - squench
+    - althost
+    - inforeq
+    - inforep
+    - maskreq
+    - maskrep
+    - trace
+    - dataconv
+    - mobredir
+    - ipv6-where
+    - ipv6-here
+    - mobregreq
+    - mobregrep
+    - skip
   icmp6type:
     description:
     - ICMPv6 type
@@ -783,7 +806,33 @@ SPEC = {
         'action': ['pass', 'block', 'reject'],
         'direction': ['in', 'out', 'any'],
         'ipprotocol': ['inet', 'inet6', 'inet46'],
-        'icmptype': ['Common', 'Deprecated'],
+        'icmptype': [
+            'echoreq',
+            'echorep',
+            'unreach',
+            'redir',
+            'routeradv',
+            'routersol',
+            'timex',
+            'paramprob',
+            'timereq',
+            'timerep',
+            'photuris',
+            'squench',
+            'althost',
+            'inforeq',
+            'inforep',
+            'maskreq',
+            'maskrep',
+            'trace',
+            'dataconv',
+            'mobredir',
+            'ipv6-where',
+            'ipv6-here',
+            'mobregreq',
+            'mobregrep',
+            'skip',
+        ],
         'icmp6type': [
             '1',
             '2',

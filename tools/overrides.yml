@@ -13,6 +13,18 @@ field_types:
 #          Items with no natural identity (rules, jobs, ...) are keyed on their
 #          description: give each one a unique description.
 #   label: human name used in the docs
+#   version_added: for modules added after 0.1.0
+#   include_fields: fields the model marks volatile that the controller still reads
+#   assigned: options OPNsense fills in itself on create
+#   listed_when: setting that decides whether search returns the items at all
+#   named_ids: items are identified by a name such as opt1 instead of a uuid
+#   rename: option -> better option name
+#   secret: options that are write-only although the form does not say so
+#   create_only: options that only say how to create the item
+#   on_update: values every update has to carry
+#   variants: endpoints chosen by the value of an option
+#   docs: replacement option descriptions
+#   records: fields the controller exchanges as rows (option -> column -> meaning)
 #   skip:  reason not to generate it
 resources:
   firewall/alias/Item:
@@ -22,7 +34,14 @@ resources:
     create_defaults: {type: host, enabled: true}   # the model has no default type
   firewall/filter/Rule:               {key: [description], label: firewall filter rules}
   firewall/d_nat/Rule:                {name: firewall_dnat_rule, key: [descr], label: port forward (destination NAT) rules}
-  firewall/source_nat/Rule:           {key: [description], label: outbound (source NAT) rules}
+  firewall/source_nat/Rule:
+    key: [description]
+    label: outbound (source NAT) rules
+    listed_when:
+      get: firewall/source_nat/get
+      path: filter.general.snat_mode
+      values: [hybrid, advanced]
+      hint: set general.snat_mode with firewall_source_nat_settings first
   firewall/one_to_one/Rule:           {key: [description], label: one-to-one NAT rules}
   firewall/npt/Rule:                  {key: [description], label: NPTv6 rules}
 
@@ -44,7 +63,12 @@ resources:
   dnsmasq/settings/Range:             {key: [interface, start_addr], label: dnsmasq DHCP ranges}
 
   unbound/settings/Dnsbl:             {key: [description], label: Unbound DNS blocklists}
-  unbound/settings/Forward:           {key: [domain, server, port], label: Unbound query forwarding / DNS over TLS}
+  unbound/settings/Forward:
+    key: [domain, server, port]
+    label: Unbound query forwarding / DNS over TLS
+    create_defaults: {type: forward}
+    # the endpoint decides the type; the posted one is ignored
+    variants: {option: type, default: forward, items: {forward: Forward, dot: Dot}}
   unbound/settings/HostAlias:         {key: [hostname, domain], label: Unbound host override aliases}
   unbound/settings/HostOverride:      {key: [hostname, domain, rr], label: Unbound host overrides}
 
@@ -61,9 +85,15 @@ resources:
   ipsec/key_pairs/Item:               {name: ipsec_key_pair}
   ipsec/pre_shared_keys/Item:         {name: ipsec_pre_shared_key}
 
+  # OPNsense numbers these devices itself and ignores the name it is sent.
+  interfaces/bridge_settings/Item:    {key: [descr], assigned: [bridgeif], label: bridges}
+  interfaces/gif_settings/Item:       {key: [descr], assigned: [gifif], label: GIF tunnels}
+  interfaces/gre_settings/Item:       {key: [descr], assigned: [greif], label: GRE tunnels}
+  interfaces/lagg_settings/Item:      {key: [descr], assigned: [laggif], label: link aggregations (LAGG)}
   interfaces/loopback_settings/Item:  {key: [description]}
   interfaces/tap_settings/Item:       {key: [description]}
   interfaces/neighbor_settings/Item:  {key: [ipaddress], label: static ARP/NDP entries}
+  interfaces/assignment/Item:         {key: [descr], named_ids: true, label: interface assignments}
   interfaces/vip_settings/Item:
     key: [interface, network]
     label: virtual IPs
@@ -77,18 +107,50 @@ resources:
   kea/dhcpv6/PdPool:                  {key: [subnet, prefix]}
   monit/settings/Alert:               {key: [recipient]}
 
-  openvpn/instances/-:                {name: openvpn_instance, key: [description], label: OpenVPN instances}
+  openvpn/instances/-:                {name: openvpn_instance, key: [description], label: OpenVPN instances, create_defaults: {vpnid: ''}}
   openvpn/instances/StaticKey:        {name: openvpn_static_key, key: [description]}
   openvpn/client_overwrites/-:        {name: openvpn_client_overwrite, key: [common_name], label: OpenVPN client specific overrides}
 
-  trafficshaper/settings/Pipe:        {key: [description]}
-  trafficshaper/settings/Queue:       {key: [description]}
+  trafficshaper/settings/Pipe:        {key: [description], assigned: [number]}
+  trafficshaper/settings/Queue:       {key: [description], assigned: [number]}
   trafficshaper/settings/Rule:        {key: [description]}
 
-  trust/ca/-:                         {key: [descr], label: certificate authorities}
-  trust/cert/-:                       {key: [descr], label: certificates}
+  # The stored crt/prv are base64 and only the *_payload fields are read, depending on
+  # `action`. Without one, OPNsense generates a new certificate - on updates too.
+  trust/ca/-:
+    key: [descr]
+    label: certificate authorities
+    include_fields: [action, key_type, digest, lifetime, city, state, organization, organizationalunit,
+                     country, email, commonname, ocsp_uri, crt_payload, prv_payload]
+    drop_fields: [crt, prv]
+    rename: {crt_payload: crt, prv_payload: prv}
+    secret: [prv]
+    assigned: [refid]
+    create_defaults: {action: existing}
+    on_update: {action: existing}
+    create_only: [action, key_type, digest, lifetime, city, ca_state, organization, organizationalunit,
+                  country, email, commonname, ocsp_uri]
+    docs: &trust_docs
+      crt: Certificate in PEM format. Read from the firewall when OPNsense creates it.
+      prv: Private key in PEM format.
+  trust/cert/-:
+    key: [descr]
+    label: certificates
+    include_fields: [action, key_type, digest, cert_type, lifetime, private_key_location, city, state, organization,
+                     organizationalunit, country, email, commonname, ocsp_uri, altnames_dns, altnames_ip,
+                     altnames_uri, altnames_email, crt_payload, csr_payload, prv_payload]
+    drop_fields: [crt, prv, csr]
+    rename: {crt_payload: crt, prv_payload: prv, csr_payload: csr}
+    secret: [prv]
+    assigned: [refid]
+    create_defaults: {action: import}
+    on_update: {action: manual}
+    create_only: [action, key_type, digest, cert_type, lifetime, private_key_location, city, cert_state, organization,
+                  organizationalunit, country, email, commonname, ocsp_uri, altnames_dns, altnames_ip,
+                  altnames_uri, altnames_email]
+    docs: *trust_docs
 
-  wireguard/client/Client:            {name: wireguard_peer, key: [name], label: WireGuard peers}
+  wireguard/client/Client:            {name: wireguard_peer, key: [name], label: WireGuard peers, include_fields: [servers]}
   wireguard/server/Server:            {name: wireguard_instance, label: WireGuard instances}
 
 # Whole-model settings pages (GET <controller>/get, POST <controller>/set),
@@ -114,6 +176,12 @@ settings:
   hostdiscovery/settings: {name: hostdiscovery_settings, label: host discovery settings}
   interfaces/settings:   {name: interfaces_settings, label: interface settings (offloading, ...)}
   core/hasync:           {name: hasync_settings, label: high availability sync settings}
+  firewall/source_nat:
+    name: firewall_source_nat_settings
+    label: outbound (source) NAT mode
+    include_fields: [general.snat_mode]   # computed from the legacy config, but settable
+    apply: firewall/source_nat/apply
+    version_added: 0.4.0
   firewall/alias:        {name: alias_settings, label: firewall alias settings (GeoIP source)}
 
 # Module-name prefixes for plugins whose internal name is not the product name.
@@ -130,6 +198,7 @@ plugin_resources:
   postfix/recipientbcc/Recipientbcc:      {name: postfix_recipient_bcc, key: [from]}
   postfix/sender/Sender:                  {key: [address]}
   postfix/senderbcc/Senderbcc:            {name: postfix_sender_bcc, key: [from]}
+  proxy/settings/PacRule:                 {version_added: 0.4.0}   # its add endpoint is spelt addPACRule
   postfix/sendercanonical/Sendercanonical: {name: postfix_sender_canonical, key: [from]}
   netsnmp/user/User:                      {key: [username]}
   zabbixagent/settings/Alias:             {key: [key]}
@@ -140,5 +209,12 @@ plugin_resources:
   quagga/ospfsettings/Network:            {key: [ipaddr, netmask]}
   quagga/static/Route:                    {key: [network, gateway]}
   tor/general/hidservauth:                {name: tor_hidden_service_auth, key: [onion_service]}
+  nginx/settings/ipacl:
+    key: [description]
+    records: {data: {network: an address or network, action: V(allow) or V(deny)}}
+  nginx/settings/snifwd:
+    key: [description]
+    records: {data: {hostname: the requested name, upstream: uuid of an nginx_upstream}}
+  nginx/settings/naxsirule:               {key: [description]}   # its `name` is an on/off match field
   nginx/settings/cachePath:               {key: [path]}
   nginx/settings/credential:              {key: [username]}

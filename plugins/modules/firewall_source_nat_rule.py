@@ -337,6 +337,12 @@ SPEC = {
             'kind': 'str',
         },
     },
+    'listed_when': {
+        'get': 'firewall/source_nat/get',
+        'path': 'filter.general.snat_mode',
+        'values': ['hybrid', 'advanced'],
+        'hint': 'set general.snat_mode with firewall_source_nat_settings first',
+    },
     'choices': {
         'ipprotocol': ['inet', 'inet6'],
         'poolopts': [

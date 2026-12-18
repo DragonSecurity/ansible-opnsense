@@ -22,7 +22,6 @@ options:
   enabled:
     description:
     - Required by OPNsense when creating.
-    - 'OPNsense default: C(1).'
     - Defaults to V(True) when creating.
     type: bool
   name:
@@ -32,7 +31,6 @@ options:
   type:
     description:
     - Required by OPNsense when creating.
-    - 'OPNsense default: C(alert).'
     - Defaults to V(host) when creating.
     type: str
     choices:

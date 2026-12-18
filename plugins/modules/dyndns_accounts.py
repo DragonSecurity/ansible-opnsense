@@ -31,56 +31,8 @@ options:
     - Service
     - Select the service to use.
     - Required by OPNsense when creating.
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - hosting1984
-    - changeip
-    - cloudflare
-    - cloudns
-    - digitalocean
-    - dinahosting
-    - dnsmadeeasy
-    - dns-o-matic
-    - dnsexit2
-    - dyndns2
-    - dnspark
-    - dnspodcn
-    - dslreports1
-    - dondominio
-    - duckdns
-    - dynu
-    - easydns
-    - freedns
-    - freemyip
-    - gandi
-    - godaddy
-    - googledomains
-    - he-net
-    - he-net-tunnel
-    - hetzner
-    - inwx
-    - ionos-v4
-    - ionos-v6
-    - keysystems
-    - loopia
-    - mythicdyn
-    - namecheap
-    - nfsn
-    - njalla
-    - noip
-    - nsupdatev4
-    - nsupdatev6
-    - ovh
-    - porkbun
-    - regfishde
-    - servercow
-    - sitelutions
-    - spdyn
-    - strato
-    - woima
-    - yandex
-    - zoneedit1
-    - custom
   protocol:
     description:
     - Protocol
@@ -141,30 +93,8 @@ options:
     - How to determine the address to use for this host
     - Required by OPNsense when creating.
     - 'OPNsense default: C(web_dyndns).'
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - web_akamai
-    - akamai-ipv4
-    - akamai-ipv6
-    - web_cloudflare
-    - cloudflare-ipv4
-    - cloudflare-ipv6
-    - dns_cloudflare-dns
-    - dynu-ipv4
-    - dynu-ipv6
-    - web_freedns
-    - web_he
-    - web_icanhazip
-    - web_ipify-ipv4
-    - web_ipify-ipv6
-    - web_loopia
-    - web_myonlineportal
-    - web_noip-ipv4
-    - web_noip-ipv6
-    - web_nsupdate.info-ipv4
-    - web_nsupdate.info-ipv6
-    - web_zoneedit
-    - if
   dynipv6host:
     description:
     - Dynamic ipv6 host
@@ -340,81 +270,7 @@ SPEC = {
         },
     },
     'choices': {
-        'service': [
-            'hosting1984',
-            'changeip',
-            'cloudflare',
-            'cloudns',
-            'digitalocean',
-            'dinahosting',
-            'dnsmadeeasy',
-            'dns-o-matic',
-            'dnsexit2',
-            'dyndns2',
-            'dnspark',
-            'dnspodcn',
-            'dslreports1',
-            'dondominio',
-            'duckdns',
-            'dynu',
-            'easydns',
-            'freedns',
-            'freemyip',
-            'gandi',
-            'godaddy',
-            'googledomains',
-            'he-net',
-            'he-net-tunnel',
-            'hetzner',
-            'inwx',
-            'ionos-v4',
-            'ionos-v6',
-            'keysystems',
-            'loopia',
-            'mythicdyn',
-            'namecheap',
-            'nfsn',
-            'njalla',
-            'noip',
-            'nsupdatev4',
-            'nsupdatev6',
-            'ovh',
-            'porkbun',
-            'regfishde',
-            'servercow',
-            'sitelutions',
-            'spdyn',
-            'strato',
-            'woima',
-            'yandex',
-            'zoneedit1',
-            'custom',
-        ],
         'protocol': ['', 'dyndns1', 'dyndns2', 'get', 'post', 'put'],
-        'checkip': [
-            'web_akamai',
-            'akamai-ipv4',
-            'akamai-ipv6',
-            'web_cloudflare',
-            'cloudflare-ipv4',
-            'cloudflare-ipv6',
-            'dns_cloudflare-dns',
-            'dynu-ipv4',
-            'dynu-ipv6',
-            'web_freedns',
-            'web_he',
-            'web_icanhazip',
-            'web_ipify-ipv4',
-            'web_ipify-ipv6',
-            'web_loopia',
-            'web_myonlineportal',
-            'web_noip-ipv4',
-            'web_noip-ipv6',
-            'web_nsupdate.info-ipv4',
-            'web_nsupdate.info-ipv6',
-            'web_zoneedit',
-            'if',
-        ],
     },
 }
 

@@ -29,7 +29,7 @@ options:
   type:
     description:
     - Required by OPNsense when creating.
-    - 'OPNsense default: C(dot).'
+    - Defaults to V(forward) when creating.
     type: str
     choices:
     - dot
@@ -178,6 +178,17 @@ SPEC = {
         'description': {
             'path': 'description',
             'kind': 'str',
+        },
+    },
+    'create_defaults': {
+        'type': 'forward',
+    },
+    'variants': {
+        'option': 'type',
+        'default': 'forward',
+        'items': {
+            'forward': 'Forward',
+            'dot': 'Dot',
         },
     },
     'choices': {

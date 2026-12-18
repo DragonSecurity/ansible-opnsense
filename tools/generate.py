@@ -29,7 +29,7 @@ from pathlib import Path
 import yaml
 
 COLLECTION = Path(__file__).resolve().parent.parent
-HAND_WRITTEN = ['item_info', 'ping', 'plugin', 'reload']
+HAND_WRITTEN = ['firmware', 'item_info', 'ping', 'plugin', 'reload', 'snapshot']
 ANSIBLE_INTERNAL = {'message', 'syslog_facility'}  # rejected as option names at any depth
 RESERVED = ANSIBLE_INTERNAL | {
     'firewall', 'api_port', 'api_key', 'api_secret', 'api_credential_file', 'ssl_verify',
@@ -47,7 +47,7 @@ REQUIRES_ANSIBLE = '>=2.20.0'
 SENSITIVE = re.compile(
     r'(^|_)(password|passwd|secret|passphrase|privkey|private_key|psk|key|tls_key|wep_keys|apikeys)(_|$)'
     r'|shared_secret|token_secret')
-NOT_SENSITIVE = re.compile(r'rekey|keyingtries|fingerprint|authorizedkeys|sourcehashkey|pubkey|public_key|keepalive')
+NOT_SENSITIVE = re.compile(r'rekey|keyingtries|fingerprint|authorizedkeys|sourcehashkey|source_key|pubkey|public_key|keepalive')
 
 
 def snake(name: str) -> str:
@@ -283,11 +283,27 @@ def field_kind(src: Source, el, overrides: dict, module_dir: str = '') -> dict:
     return {'kind': 'str'}
 
 
+# Field types whose PHP class adds to or replaces the list in the model at runtime:
+# the choices depend on the installed firewall, so OPNsense validates them, not us.
+RUNTIME_CHOICES = ('JsonKeyValueStoreField', 'ServiceField', 'CheckipField')
+
+
 def static_choices(el) -> list | None:
+    """Option keys of an OptionField, as OPNsense's OptionField::setOptionValues reads them.
+
+    An entry with children is a group: its children are the options and the entry
+    itself is only a heading.
+    """
     ov = el.find('OptionValues')
-    if ov is None or len(ov) == 0:
+    if ov is None or len(ov) == 0 or (el.get('type') or '').split('\\')[-1] in RUNTIME_CHOICES:
         return None
-    return [c.get('value', c.tag) for c in ov]
+    out = []
+    for c in ov:
+        for leaf in (c if len(c) else [c]):
+            key = leaf.get('value', leaf.tag)
+            if key not in out:
+                out.append(key)
+    return out
 
 
 def unique_key(el) -> list | None:
@@ -297,19 +313,19 @@ def unique_key(el) -> list | None:
     return None
 
 
-def collect_fields(src, item_el, overrides, prefix='', skipped=None, module_dir=''):
+def collect_fields(src, item_el, overrides, prefix='', skipped=None, module_dir='', include=()):
     """Yield (api_path, element, kindinfo) for leaves of an ArrayField item."""
     skipped = skipped if skipped is not None else []
     for el in item_el:
         if el.tag in ('Constraints',):
             continue
         api = f'{prefix}{el.tag}'
-        if el.get('volatile', '').lower() == 'true':
+        if el.get('volatile', '').lower() == 'true' and api not in include:
             skipped.append((api, 'volatile'))
             continue
         if el.get('type') is None:
             if len(el):
-                yield from collect_fields(src, el, overrides, f'{api}.', skipped, module_dir)
+                yield from collect_fields(src, el, overrides, f'{api}.', skipped, module_dir, include)
             continue
         try:
             yield api, el, field_kind(src, el, overrides, module_dir)
@@ -318,6 +334,36 @@ def collect_fields(src, item_el, overrides, prefix='', skipped=None, module_dir=
 
 
 # --- resources ----------------------------------------------------------------
+
+def write_only(src, el, model_dir: str) -> bool:
+    """OPNsense never returns the value of an UpdateOnlyTextField."""
+    return 'UpdateOnlyTextField' in src.field_chain(el.get('type', '').split('\\')[-1], model_dir)
+
+
+class NoCaseDict(dict):
+    """PHP method names ignore case: addPACRuleAction serves addPacRule."""
+
+    def __init__(self):
+        super().__init__()
+        self._lower = {}
+
+    def __setitem__(self, key, value):
+        old = self._lower.get(key.lower())
+        if old is not None and old != key:
+            super().__delitem__(old)
+        self._lower[key.lower()] = key
+        super().__setitem__(key, value)
+
+    def update(self, other):
+        for key, value in other.items():
+            self[key] = value
+
+    def __contains__(self, key):
+        return isinstance(key, str) and key.lower() in self._lower
+
+    def __getitem__(self, key):
+        return super().__getitem__(self._lower[key.lower()])
+
 
 def find_base_call(body: str, fn: str):
     m = re.search(fn + r'\(\s*[\'"]([\w.]+)[\'"]\s*,\s*[\'"]([\w.]+)[\'"]', body)
@@ -359,7 +405,7 @@ def resources(src: Source, overrides: dict):
         names = {c.name for c in chain}
         if 'ApiMutableModelControllerBase' not in names:
             continue
-        methods, props = {}, {}
+        methods, props = NoCaseDict(), {}
         for c in reversed(chain):
             methods.update(c.methods)
             props.update(c.props)
@@ -370,7 +416,7 @@ def resources(src: Source, overrides: dict):
 
         # Actions the controller itself defines (the Base classes' getAction/setAction
         # are the whole-model settings endpoints, not items).
-        own = {}
+        own = NoCaseDict()
         for c in reversed(chain):
             if c.namespace != 'OPNsense\\Base':
                 own.update(c.methods)
@@ -399,6 +445,10 @@ def resources(src: Source, overrides: dict):
                 report.append((rid, 'skipped', 'could not read the model path from the controller'))
                 continue
             root, path = call
+            # return ["pac" => $this->getBase('match', ...)]: the item sits below "pac"
+            wrapper = re.search(r'[\'"](\w+)[\'"]\s*=>\s*\$this->getBase\(', methods[f'get{item}Action'])
+            if wrapper:
+                root = f'{wrapper.group(1)}.{root}'
             model_class = props.get('internalModelClass')
             xml_path = src.model_xml(model_class) if model_class else None
             if not xml_path:
@@ -445,14 +495,14 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
     forms = src.forms(module_dir)
     skipped = []
     fields, choices, docs, key, key_defaults = {}, {}, {}, ov.get('key'), {}
-    for api, el, info in collect_fields(src, item_el, overrides, skipped=skipped,
+    for api, el, info in collect_fields(src, item_el, overrides, skipped=skipped, include=ov.get('include_fields', ()),
                                         module_dir=model_dir):
         opt = snake(api.replace('.', '_'))
         if opt in RESERVED:
             opt = f'{snake(root)}_{opt}'
         form = forms.get(f'{root}.{api}', {})
         f = {'path': api, **info}
-        if form.get('type') == 'password':
+        if form.get('type') == 'password' or write_only(src, el, model_dir):
             f['secret'] = True
         if f.get('secret') or (SENSITIVE.search(opt) and not NOT_SENSITIVE.search(opt)):
             f['sensitive'] = True
@@ -485,10 +535,28 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
         fields.pop(opt, None)
         docs.pop(opt, None)
         choices.pop(opt, None)
+    for old, new in ov.get('rename', {}).items():
+        for d in (fields, docs, choices):
+            if old in d:
+                d[new] = d.pop(old)
+    for opt in ov.get('secret', []):
+        fields[opt].update(secret=True, sensitive=True)
+    for opt in ov.get('create_only', []):
+        fields[opt]['create_only'] = True
+        docs[opt] = docs[opt] + ['Only used when the item is created; ignored for an existing one.']
+    for opt, text in ov.get('docs', {}).items():
+        docs[opt] = [text] if isinstance(text, str) else text
     for opt, extra in ov.get('add_fields', {}).items():
         extra = dict(extra)
         docs[opt] = [extra.pop('description')] if 'description' in extra else [f'Field C({opt}).']
         fields[opt] = {'path': opt, 'kind': 'str', **extra}
+    for opt, columns in ov.get('records', {}).items():
+        fields[opt] = {'path': fields[opt]['path'], 'kind': 'records'}
+        docs[opt] = [f'Rows, each with {", ".join(f"C({c}) ({what})" for c, what in columns.items())}.',
+                     'The given rows replace the stored ones.']
+    for opt in ov.get('assigned', []):
+        fields[opt]['assigned'] = True
+        docs[opt] = docs[opt] + ['Chosen by OPNsense when the item is created; use it only with O(match).']
     if key is None and 'name' in fields:
         key = ['name']
     if key is None:
@@ -503,6 +571,8 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
     for k in key:  # lookups fall back to the model default for unset key options
         if k in key_defaults:
             fields[k]['default'] = key_defaults[k]
+        if not fields[k].get('secret'):  # what identifies items is no secret (zabbix `key`)
+            fields[k].pop('sensitive', None)
     for api, why in skipped:
         report.append((rid, 'field skipped', f'{api}: {why}'))
     if not fields:
@@ -513,14 +583,18 @@ def build(src, overrides, rid, ctrl_url, item, root, path, apply, module_dir, it
         id=rid, name=name, label=ov.get('label') or f'{module_dir} {snake(item).replace("_", " ")}',
         spec=dict(controller=ctrl_url, item=item, root=root, key=key, apply=apply, fields=fields,
                   **({'create_defaults': ov['create_defaults']} if ov.get('create_defaults') else {}),
+                  **({'on_update': ov['on_update']} if ov.get('on_update') else {}),
+                  **({'variants': ov['variants']} if ov.get('variants') else {}),
+                  **({'named_ids': True} if ov.get('named_ids') else {}),
+                  **({'listed_when': ov['listed_when']} if ov.get('listed_when') else {}),
                   **({'choices': choices} if choices else {})),
-        docs=docs, path=path,
+        docs=docs, version_added=str(ov.get('version_added', '0.1.0')), path=path,
     )
 
 
 # --- settings (whole-model get/set) --------------------------------------------
 
-def settings_leaves(src, el, overrides, module_dir, prefix='', skipped=None):
+def settings_leaves(src, el, overrides, module_dir, prefix='', skipped=None, include=()):
     """(api path, element, kind) for leaves outside ArrayFields."""
     for c in el:
         if c.tag == 'Constraints':
@@ -529,11 +603,11 @@ def settings_leaves(src, el, overrides, module_dir, prefix='', skipped=None):
         t = c.get('type')
         if t is None:
             if len(c):
-                yield from settings_leaves(src, c, overrides, module_dir, f'{api}.', skipped)
+                yield from settings_leaves(src, c, overrides, module_dir, f'{api}.', skipped, include)
             continue
         if 'ArrayField' in src.field_chain(t.split('\\')[-1], module_dir):
             continue  # item lists have their own modules
-        if c.get('volatile', '').lower() == 'true':
+        if c.get('volatile', '').lower() == 'true' and api not in include:
             skipped.append((api, 'volatile'))
             continue
         try:
@@ -571,7 +645,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
         chain = src.chain(cls)
         if 'ApiMutableModelControllerBase' not in {c.name for c in chain}:
             continue
-        own = {}
+        own = NoCaseDict()
         for c in reversed(chain):
             if c.namespace != 'OPNsense\\Base':
                 own.update(c.methods)
@@ -608,7 +682,8 @@ def settings_resources(src: Source, overrides: dict, report: list):
         module_dir = cls.path.parent.parent.name
         forms = src.forms(module_dir)
         skipped, fields, choices, docs = [], {}, {}, {}
-        for api, el, info in settings_leaves(src, items_el, overrides, xml_path.parent.name, skipped=skipped):
+        for api, el, info in settings_leaves(src, items_el, overrides, xml_path.parent.name, skipped=skipped,
+                                             include=ov.get('include_fields', ())):
             parts = [snake(p) for p in api.split('.')]
             if parts[0] in RESERVED:
                 parts[0] = f'{parts[0]}_settings'
@@ -618,7 +693,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
             f = {'path': api, **info}
             f.pop('auto', None)
             form = forms.get(f'{root}.{api}') or forms.get(api) or {}
-            if form.get('type') == 'password':
+            if form.get('type') == 'password' or write_only(src, el, xml_path.parent.name):
                 f['secret'] = True
             if f.get('secret') or (SENSITIVE.search(parts[-1]) and not NOT_SENSITIVE.search(parts[-1])):
                 f['sensitive'] = True
@@ -648,7 +723,7 @@ def settings_resources(src: Source, overrides: dict, report: list):
             id=f'{ctrl_url}/get+set', name=ov['name'], label=ov.get('label') or f'{module_dir} settings',
             spec=dict(kind='settings', controller=ctrl_url, root=root, apply=apply, fields=fields,
                       **({'choices': choices} if choices else {})),
-            docs=docs, path=root,
+            docs=docs, version_added=str(ov.get('version_added', '0.1.0')), path=root,
         ))
     return out
 
@@ -666,8 +741,8 @@ def render_settings(res: dict, version: str) -> str:
             node = sect['suboptions']
         kind = f['kind']
         o = {'description': list(res['docs'][opt])}
-        if kind in ('list', 'multiselect'):
-            o['type'], o['elements'] = 'list', 'str'
+        if kind in ('list', 'multiselect', 'records'):
+            o['type'], o['elements'] = 'list', 'dict' if kind == 'records' else 'str'
         else:
             o['type'] = {'bool': 'bool', 'int': 'int', 'float': 'float'}.get(kind, 'str')
         if opt in choices:
@@ -675,13 +750,20 @@ def render_settings(res: dict, version: str) -> str:
         if kind in ('select', 'multiselect') and opt not in choices:
             o['description'].append('Accepts the option key or its display name.')
         if f.get('secret'):
-            o['description'].append('Write-only: OPNsense does not return it, so setting it always reports a change.')
+            o['description'].append('Write-only: OPNsense does not return it, so it is sent along with other '
+                                    'changes and, with O(update_secrets=always), on every run.')
         node[parts[-1]] = o
     options['reload'] = {'description': ['Apply the change to the running system.'], 'type': 'bool', 'default': True}
+    if any(f.get('secret') for f in fields.values()):
+        options['update_secrets'] = {
+            'description': ['V(with_changes) sends write-only options only when another option changes.',
+                            'V(always) sends them on every run, which then always reports a change. Use it '
+                            'once to change only a write-only value.'],
+            'type': 'str', 'choices': ['always', 'with_changes'], 'default': 'with_changes'}
     doc = {
         'module': res['name'],
         'short_description': f"Manage {res['label']} on OPNsense",
-        'version_added': '0.1.0',
+        'version_added': res.get('version_added', '0.1.0'),
         'description': [
             f"Manage the settings of C({spec['controller']}) through the OPNsense API "
             f"(C({spec['controller']}/get) and C({spec['controller']}/set)).",
@@ -758,8 +840,8 @@ def render(res: dict, version: str) -> str:
     for opt, f in fields.items():
         kind = f['kind']
         o = {'description': res['docs'][opt]}
-        if kind in ('list', 'multiselect'):
-            o['type'], o['elements'] = 'list', 'str'
+        if kind in ('list', 'multiselect', 'records'):
+            o['type'], o['elements'] = 'list', 'dict' if kind == 'records' else 'str'
         else:
             o['type'] = {'bool': 'bool', 'int': 'int', 'float': 'float'}.get(kind, 'str')
         if opt in choices:
@@ -771,8 +853,10 @@ def render(res: dict, version: str) -> str:
         if kind in ('select', 'multiselect') and opt not in choices:
             o['description'] = o['description'] + [
                 'Accepts the option key or its display name' + (' (the name of the related item).' if f.get('relation') else '.')]
-        if opt in spec.get('create_defaults', {}):
-            o['description'] = o['description'] + [
+        if spec.get('create_defaults', {}).get(opt) == '':
+            o['description'] = o['description'] + ['Filled in by OPNsense when unset.']
+        elif opt in spec.get('create_defaults', {}):
+            o['description'] = [d for d in o['description'] if not d.startswith('OPNsense default:')] + [
                 f"Defaults to V({spec['create_defaults'][opt]}) when creating."]
         options[opt] = o
     key = spec['key']
@@ -796,7 +880,7 @@ def render(res: dict, version: str) -> str:
     doc = {
         'module': res['name'],
         'short_description': f"Manage {res['label']} on OPNsense",
-        'version_added': '0.1.0',
+        'version_added': res.get('version_added', '0.1.0'),
         'description': [
             f"Create, update and delete items of C({res['path']}) through the OPNsense API "
             f"(C({spec['controller']}/*{spec['item']})).",

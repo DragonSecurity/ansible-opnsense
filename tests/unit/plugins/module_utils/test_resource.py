@@ -12,6 +12,7 @@ The fake reproduces the wire quirks seen on a live 26.7 firewall:
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 
 import pytest
 
@@ -21,12 +22,16 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.resource i
     ModelResource,
     ResourceSpec,
     SettingsResource,
+    apply_config,
+    equal,
     from_api,
+    from_param,
     list_items,
+    to_api,
 )
 
 UUID0 = '00000000-0000-4000-8000-000000000000'
-CATEGORIES = {'c-uuid-1': 'web', 'c-uuid-2': 'dns'}
+CATEGORIES = {'c-uuid-1': 'web', 'c-uuid-2': 'dns', 'c-uuid-3': 'mail.example '}  # "%s %s" without port
 INTERFACES = {'lan': 'LAN', 'wan': 'WAN'}
 LEVELS = ['low', 'mid', 'high']  # keys 0..2 -> serialised as a JSON array
 
@@ -61,6 +66,8 @@ class FakeClient:
         self.settings = {'general': {'port': '53', 'mode': 'x'}}
         self.calls = []
         self.automatic = set()  # search rows get<Item> cannot return
+        self.silent_delete = False  # delItem answers {} (os-wol)
+        self.undeletable = None
 
     def _render(self, raw: dict) -> dict:
         level = raw.get('level', '')
@@ -105,8 +112,9 @@ class FakeClient:
                 merged[k] = dict(merged.get(k, {}), **v) if isinstance(v, dict) else v
             return {'result': 'saved'}
         if verb == 'delItem':
-            del self.items[args[0]]
-            return {'result': 'deleted'}
+            if args[0] != self.undeletable:
+                del self.items[args[0]]
+            return {} if self.silent_delete else {'result': 'deleted'}
         if verb == 'set':
             for section, values in data['testmodel'].items():
                 self.settings[section].update(values)
@@ -159,12 +167,17 @@ def test_free_form_list_splits_on_separator():
 def test_create_sends_defaults_and_maps_display_names(client):
     r = ensure(client, name='t1', hosts=['10.0.0.1'], interface=['LAN'], categories=['web'], port=8080)
     assert r['changed'] and r['uuid'] == UUID0
-    assert client.items[UUID0] == {
-        'name': 't1', 'enabled': '1', 'hosts': '10.0.0.1', 'interface': 'lan',
-        'categories': 'c-uuid-1', 'opts': {'port': '8080'},
+    assert client.items[UUID0] == {  # the whole form, as the web UI posts it
+        'name': 't1', 'kind': 'a', 'enabled': '1', 'hosts': '10.0.0.1', 'interface': 'lan',
+        'categories': 'c-uuid-1', 'level': '', 'opts': {'port': '8080'},
     }
     assert r['diff']['after']['categories'] == ['web']  # relation shown by name
     assert client.posted('reconfigure')
+
+
+def test_composite_display_names_ignore_stray_spaces(client):
+    ensure(client, name='t1', categories=['mail.example', 'web'])
+    assert client.items[UUID0]['categories'] == 'c-uuid-3,c-uuid-1'
 
 
 def test_second_run_is_a_no_op(client):
@@ -178,11 +191,17 @@ def test_second_run_is_a_no_op(client):
     assert len(client.posted('reconfigure')) == n
 
 
-def test_update_sends_only_changed_fields(client):
-    ensure(client, name='t1', hosts=['a'], port=1)
+def test_update_sends_the_whole_item_without_secrets(client):
+    # Controllers expect the full form: a group posted without its name is renamed to
+    # nothing in every rule that uses it.
+    ensure(client, name='t1', hosts=['a'], port=1, password='s3cret', categories=['web'])
     r = ensure(client, name='t1', hosts=['a'], port=2)
     assert r['changed']
-    assert client.posted('setItem')[-1][3] == {'thing': {'opts': {'port': '2'}}}
+    assert client.posted('setItem')[-1][3] == {'thing': {
+        'name': 't1', 'kind': 'a', 'enabled': '1', 'hosts': 'a', 'interface': '',
+        'categories': 'c-uuid-1', 'level': '', 'opts': {'port': '2'},
+    }}
+    assert client.items[UUID0]['password'] == 's3cret'
     assert r['diff'] == {'before': {'name': 't1', 'hosts': ['a'], 'port': '1'},
                          'after': {'name': 't1', 'hosts': ['a'], 'port': '2'}}
 
@@ -210,6 +229,16 @@ def test_delete_and_absent_again(client):
     assert ensure(client, state='absent', name='t1')['changed']
     assert not client.items
     assert not ensure(client, state='absent', name='t1')['changed']
+
+
+def test_silent_delete_is_checked_by_looking(client):
+    ensure(client, name='t1')
+    client.silent_delete = True
+    assert ensure(client, state='absent', name='t1')['changed']
+    ensure(client, name='t1')
+    client.undeletable = UUID0
+    with pytest.raises(OPNsenseError, match='delItem failed'):
+        ensure(client, state='absent', name='t1')
 
 
 def test_write_only_secret_sent_on_create_only(client):
@@ -247,13 +276,14 @@ SETTINGS = ResourceSpec.from_dict({
     'fields': {
         'general.port': {'path': 'general.port', 'kind': 'int'},
         'general.mode': {'path': 'general.mode', 'kind': 'str'},
+        'general.key': {'path': 'general.key', 'kind': 'str', 'secret': True, 'sensitive': True},
     },
 })
 
 
-def settings(client, check=False, **params):
+def settings(client, check=False, update_secrets='with_changes', **params):
     module = FakeModule(check_mode=check, **params)
-    return SettingsResource(module, SETTINGS, client).ensure_settings()
+    return SettingsResource(module, SETTINGS, client, update_secrets=update_secrets).ensure_settings()
 
 
 def test_settings_partial_update_and_idempotence(client):
@@ -262,6 +292,16 @@ def test_settings_partial_update_and_idempotence(client):
     assert client.posted('/set')[-1][3] == {'testmodel': {'general': {'port': '5353'}}}
     assert client.settings['general'] == {'port': '5353', 'mode': 'x'}
     assert not settings(client, general={'port': 5353})['changed']
+
+
+def test_settings_write_only_value_goes_along_with_changes(client):
+    # the key never reads back, so comparing it would report a change on every run
+    r = settings(client, general={'port': 5353, 'key': 's3cret'})
+    assert r['changed'] and client.posted('/set')[-1][3]['testmodel']['general']['key'] == 's3cret'
+    assert not settings(client, general={'port': 5353, 'key': 's3cret'})['changed']
+    r = settings(client, update_secrets='always', general={'port': 5353, 'key': 'other'})
+    assert r['changed'] and r['diff']['after']['general.key'] == '<hidden>'
+    assert client.posted('/set')[-1][3] == {'testmodel': {'general': {'key': 'other'}}}
 
 
 def test_settings_check_mode(client):
@@ -289,3 +329,88 @@ def test_list_items_in_module_form(client):
     assert [e['name'] for e in list_items(ModelResource(module, SPEC, client), include_system=True)] == ['t1', 'bogons']
     full = list_items(ModelResource(module, SPEC, client), omit_defaults=False)
     assert 'password' not in full[0] and 'level' in full[0]
+
+
+# --- values OPNsense chooses, rows, items hidden from search ----------------------
+
+def test_assigned_option_is_matched_but_never_sent(client):
+    fields = dict(SPEC.fields, hosts=Field(path='hosts', kind='str', assigned=True))
+    spec = replace(SPEC, fields=fields)
+    module = FakeModule(name='t1', hosts='gif7')
+    ModelResource(module, spec, client).ensure()
+    assert 'hosts' not in client.items[UUID0]
+    assert not ModelResource(module, spec, client).ensure()['changed']  # not a difference either
+    client.items[UUID0]['hosts'] = 'gif0'
+    module = FakeModule(hosts='gif0', enabled=False)
+    r = ModelResource(module, spec, client, match=['hosts']).ensure()
+    assert r['changed'] and r['uuid'] == UUID0
+    assert 'hosts' not in client.posted('setItem')[-1][3]['thing']
+
+
+def test_items_hidden_by_a_setting_are_an_error_not_a_duplicate(client):
+    spec = replace(SPEC, listed_when={'get': 'test/settings/get', 'path': 'testmodel.general.mode',
+                                      'values': ['manual'], 'hint': 'set it first'})
+    with pytest.raises(OPNsenseError, match="while mode is 'x'; set it first"):
+        ModelResource(FakeModule(name='t1'), spec, client).ensure()
+    assert not client.items
+    client.settings['general']['mode'] = 'manual'
+    assert ModelResource(FakeModule(name='t1'), spec, client).ensure()['changed']
+
+
+def test_records_are_compared_and_sent_as_rows():
+    f = Field(path='data', kind='records')
+    rows, options = from_api(f, [{'network': '192.0.2.0/24', 'action': 'allow'}])
+    assert options is None and rows == from_param(f, [{'network': '192.0.2.0/24', 'action': 'allow'}])
+    assert to_api(f, rows) == rows
+    assert from_api(f, '') == ([], None)
+
+
+def test_named_ids_are_not_mistaken_for_built_in_items(client):
+    client.items['opt1'] = {'name': 'guest'}
+    spec = replace(SPEC, named_ids=True)
+    assert [e['uuid'] for e in list_items(ModelResource(FakeModule(), spec, client))] == ['opt1']
+
+
+def test_create_only_options_are_not_compared_or_sent_later(client):
+    fields = dict(SPEC.fields, level=Field(path='level', kind='select', create_only=True))
+    spec = replace(SPEC, fields=fields, on_update={'kind': 'a'})
+    ModelResource(FakeModule(name='t1', level='1'), spec, client).ensure()
+    assert client.items[UUID0]['level'] == '1'
+    assert not ModelResource(FakeModule(name='t1', level='2'), spec, client).ensure()['changed']
+    ModelResource(FakeModule(name='t1', port=9), spec, client).ensure()
+    sent = client.posted('setItem')[-1][3]['thing']
+    assert 'level' not in sent and sent['kind'] == 'a'
+
+
+def test_variant_option_picks_the_endpoint(client):
+    spec = replace(SPEC, variants={'option': 'kind', 'default': 'a', 'items': {'a': 'Item', 'b': 'Dot'}})
+    assert ModelResource(FakeModule(name='t1'), spec, client)._path('add') == 'test/thing/addItem'
+    assert ModelResource(FakeModule(name='t1', kind='b'), spec, client)._path('add') == 'test/thing/addDot'
+
+
+def test_outer_whitespace_of_multiline_text_is_not_a_change():
+    f = Field(path='crt', kind='str')
+    assert equal(f, '-----BEGIN-----\nx\n', '-----BEGIN-----\nx')
+    assert not equal(f, '-----BEGIN-----\ny', '-----BEGIN-----\nx')
+    assert not equal(f, 'a ', 'a')
+
+
+class ApplyClient:
+    def __init__(self, resp, status):
+        self.resp, self.state = resp, status
+
+    def post(self, path):
+        return self.resp
+
+    def get(self, path):
+        assert path == 'ipsec/service/status'
+        return {'status': self.state}
+
+
+def test_apply_accepts_a_disabled_service_that_was_not_running():
+    resp = {'status': 'failed', 'status_msg': 'Service "ipsec" failed to stop.'}
+    assert apply_config(ApplyClient(resp, 'disabled'), 'ipsec/service/reconfigure') == resp
+    with pytest.raises(OPNsenseError, match='failed to stop'):
+        apply_config(ApplyClient(resp, 'running'), 'ipsec/service/reconfigure')
+    with pytest.raises(OPNsenseError, match='failed to start'):
+        apply_config(ApplyClient({'status': 'failed', 'status_msg': 'failed to start'}, 'disabled'), 'x/service/reconfigure')

@@ -316,6 +316,8 @@ CATALOG = {
             'basicauthpass': {
                 'path': 'basicauthpass',
                 'kind': 'str',
+                'secret': True,
+                'sensitive': True,
             },
             'description': {
                 'path': 'description',
@@ -2099,6 +2101,12 @@ CATALOG = {
                 'path': 'description',
                 'kind': 'str',
             },
+        },
+        'listed_when': {
+            'get': 'firewall/source_nat/get',
+            'path': 'filter.general.snat_mode',
+            'values': ['hybrid', 'advanced'],
+            'hint': 'set general.snat_mode with firewall_source_nat_settings first',
         },
     },
     'freeradius_avpair': {
@@ -6068,17 +6076,19 @@ CATALOG = {
                 'kind': 'select',
             },
         },
+        'named_ids': True,
     },
     'interfaces_bridge': {
         'controller': 'interfaces/bridge_settings',
         'item': 'Item',
         'root': 'bridge',
-        'key': ['bridgeif'],
+        'key': ['descr'],
         'apply': 'interfaces/bridge_settings/reconfigure',
         'fields': {
             'bridgeif': {
                 'path': 'bridgeif',
                 'kind': 'str',
+                'assigned': True,
             },
             'members': {
                 'path': 'members',
@@ -6158,7 +6168,7 @@ CATALOG = {
         'controller': 'interfaces/gif_settings',
         'item': 'Item',
         'root': 'gif',
-        'key': ['gifif'],
+        'key': ['descr'],
         'apply': 'interfaces/gif_settings/reconfigure',
         'fields': {
             'if': {
@@ -6172,6 +6182,7 @@ CATALOG = {
             'gifif': {
                 'path': 'gifif',
                 'kind': 'str',
+                'assigned': True,
             },
             'remote_addr': {
                 'path': 'remote-addr',
@@ -6211,7 +6222,7 @@ CATALOG = {
         'controller': 'interfaces/gre_settings',
         'item': 'Item',
         'root': 'gre',
-        'key': ['greif'],
+        'key': ['descr'],
         'apply': 'interfaces/gre_settings/reconfigure',
         'fields': {
             'if': {
@@ -6225,6 +6236,7 @@ CATALOG = {
             'greif': {
                 'path': 'greif',
                 'kind': 'str',
+                'assigned': True,
             },
             'remote_addr': {
                 'path': 'remote-addr',
@@ -6252,12 +6264,13 @@ CATALOG = {
         'controller': 'interfaces/lagg_settings',
         'item': 'Item',
         'root': 'lagg',
-        'key': ['laggif'],
+        'key': ['descr'],
         'apply': 'interfaces/lagg_settings/reconfigure',
         'fields': {
             'laggif': {
                 'path': 'laggif',
                 'kind': 'str',
+                'assigned': True,
             },
             'members': {
                 'path': 'members',
@@ -8394,7 +8407,7 @@ CATALOG = {
             },
             'data': {
                 'path': 'data',
-                'kind': 'str',
+                'kind': 'records',
             },
             'default_action': {
                 'path': 'default_action',
@@ -8690,7 +8703,7 @@ CATALOG = {
         'controller': 'nginx/settings',
         'item': 'naxsirule',
         'root': 'naxsi_rule',
-        'key': ['name'],
+        'key': ['description'],
         'apply': 'nginx/service/reconfigure',
         'fields': {
             'description': {
@@ -9305,7 +9318,7 @@ CATALOG = {
             },
             'data': {
                 'path': 'data',
-                'kind': 'str',
+                'kind': 'records',
             },
         },
     },
@@ -9985,6 +9998,9 @@ CATALOG = {
                 'kind': 'str',
             },
         },
+        'create_defaults': {
+            'vpnid': '',
+        },
     },
     'openvpn_static_key': {
         'controller': 'openvpn/instances',
@@ -10252,7 +10268,7 @@ CATALOG = {
     'proxy_pac_match': {
         'controller': 'proxy/settings',
         'item': 'PacMatch',
-        'root': 'match',
+        'root': 'pac.match',
         'key': ['name'],
         'apply': 'proxy/service/reconfigure',
         'fields': {
@@ -10321,7 +10337,7 @@ CATALOG = {
     'proxy_pac_proxy': {
         'controller': 'proxy/settings',
         'item': 'PacProxy',
-        'root': 'proxy',
+        'root': 'pac.proxy',
         'key': ['name'],
         'apply': 'proxy/service/reconfigure',
         'fields': {
@@ -10340,6 +10356,41 @@ CATALOG = {
             'description': {
                 'path': 'description',
                 'kind': 'str',
+            },
+        },
+    },
+    'proxy_pac_rule': {
+        'controller': 'proxy/settings',
+        'item': 'PacRule',
+        'root': 'pac.rule',
+        'key': ['description'],
+        'apply': 'proxy/service/reconfigure',
+        'fields': {
+            'enabled': {
+                'path': 'enabled',
+                'kind': 'bool',
+            },
+            'description': {
+                'path': 'description',
+                'kind': 'str',
+            },
+            'matches': {
+                'path': 'matches',
+                'kind': 'multiselect',
+                'relation': True,
+            },
+            'join_type': {
+                'path': 'join_type',
+                'kind': 'select',
+            },
+            'match_type': {
+                'path': 'match_type',
+                'kind': 'select',
+            },
+            'proxies': {
+                'path': 'proxies',
+                'kind': 'multiselect',
+                'relation': True,
             },
         },
     },
@@ -11102,6 +11153,7 @@ CATALOG = {
             'number': {
                 'path': 'number',
                 'kind': 'int',
+                'assigned': True,
             },
             'enabled': {
                 'path': 'enabled',
@@ -11188,6 +11240,7 @@ CATALOG = {
             'number': {
                 'path': 'number',
                 'kind': 'int',
+                'assigned': True,
             },
             'enabled': {
                 'path': 'enabled',
@@ -11332,17 +11385,10 @@ CATALOG = {
             'refid': {
                 'path': 'refid',
                 'kind': 'str',
+                'assigned': True,
             },
             'descr': {
                 'path': 'descr',
-                'kind': 'str',
-            },
-            'crt': {
-                'path': 'crt',
-                'kind': 'str',
-            },
-            'prv': {
-                'path': 'prv',
                 'kind': 'str',
             },
             'serial': {
@@ -11353,6 +11399,83 @@ CATALOG = {
                 'path': 'caref',
                 'kind': 'select',
             },
+            'action': {
+                'path': 'action',
+                'kind': 'select',
+                'create_only': True,
+            },
+            'key_type': {
+                'path': 'key_type',
+                'kind': 'select',
+                'sensitive': True,
+                'create_only': True,
+            },
+            'digest': {
+                'path': 'digest',
+                'kind': 'select',
+                'create_only': True,
+            },
+            'lifetime': {
+                'path': 'lifetime',
+                'kind': 'int',
+                'create_only': True,
+            },
+            'city': {
+                'path': 'city',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'ca_state': {
+                'path': 'state',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'organization': {
+                'path': 'organization',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'organizationalunit': {
+                'path': 'organizationalunit',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'country': {
+                'path': 'country',
+                'kind': 'select',
+                'create_only': True,
+            },
+            'email': {
+                'path': 'email',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'commonname': {
+                'path': 'commonname',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'ocsp_uri': {
+                'path': 'ocsp_uri',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'crt': {
+                'path': 'crt_payload',
+                'kind': 'str',
+            },
+            'prv': {
+                'path': 'prv_payload',
+                'kind': 'str',
+                'secret': True,
+                'sensitive': True,
+            },
+        },
+        'create_defaults': {
+            'action': 'existing',
+        },
+        'on_update': {
+            'action': 'existing',
         },
     },
     'trust_cert': {
@@ -11365,6 +11488,7 @@ CATALOG = {
             'refid': {
                 'path': 'refid',
                 'kind': 'str',
+                'assigned': True,
             },
             'descr': {
                 'path': 'descr',
@@ -11374,18 +11498,118 @@ CATALOG = {
                 'path': 'caref',
                 'kind': 'select',
             },
-            'crt': {
-                'path': 'crt',
-                'kind': 'str',
+            'action': {
+                'path': 'action',
+                'kind': 'select',
+                'create_only': True,
             },
-            'csr': {
-                'path': 'csr',
+            'key_type': {
+                'path': 'key_type',
+                'kind': 'select',
+                'sensitive': True,
+                'create_only': True,
+            },
+            'digest': {
+                'path': 'digest',
+                'kind': 'select',
+                'create_only': True,
+            },
+            'cert_type': {
+                'path': 'cert_type',
+                'kind': 'select',
+                'create_only': True,
+            },
+            'lifetime': {
+                'path': 'lifetime',
+                'kind': 'int',
+                'create_only': True,
+            },
+            'private_key_location': {
+                'path': 'private_key_location',
+                'kind': 'select',
+                'sensitive': True,
+                'create_only': True,
+            },
+            'city': {
+                'path': 'city',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'cert_state': {
+                'path': 'state',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'organization': {
+                'path': 'organization',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'organizationalunit': {
+                'path': 'organizationalunit',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'country': {
+                'path': 'country',
+                'kind': 'select',
+                'create_only': True,
+            },
+            'email': {
+                'path': 'email',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'commonname': {
+                'path': 'commonname',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'ocsp_uri': {
+                'path': 'ocsp_uri',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'altnames_dns': {
+                'path': 'altnames_dns',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'altnames_ip': {
+                'path': 'altnames_ip',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'altnames_uri': {
+                'path': 'altnames_uri',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'altnames_email': {
+                'path': 'altnames_email',
+                'kind': 'str',
+                'create_only': True,
+            },
+            'crt': {
+                'path': 'crt_payload',
                 'kind': 'str',
             },
             'prv': {
-                'path': 'prv',
+                'path': 'prv_payload',
+                'kind': 'str',
+                'secret': True,
+                'sensitive': True,
+            },
+            'csr': {
+                'path': 'csr_payload',
                 'kind': 'str',
             },
+        },
+        'create_defaults': {
+            'action': 'import',
+        },
+        'on_update': {
+            'action': 'manual',
         },
     },
     'tunable': {
@@ -11539,6 +11763,17 @@ CATALOG = {
             'description': {
                 'path': 'description',
                 'kind': 'str',
+            },
+        },
+        'create_defaults': {
+            'type': 'forward',
+        },
+        'variants': {
+            'option': 'type',
+            'default': 'forward',
+            'items': {
+                'forward': 'Forward',
+                'dot': 'Dot',
             },
         },
     },
@@ -11748,6 +11983,11 @@ CATALOG = {
                 'path': 'keepalive',
                 'kind': 'int',
             },
+            'servers': {
+                'path': 'servers',
+                'kind': 'multiselect',
+                'relation': True,
+            },
             'privkey': {
                 'path': 'privkey',
                 'kind': 'str',
@@ -11794,12 +12034,10 @@ CATALOG = {
             'key': {
                 'path': 'key',
                 'kind': 'str',
-                'sensitive': True,
             },
             'source_key': {
                 'path': 'sourceKey',
                 'kind': 'str',
-                'sensitive': True,
             },
             'accept_params': {
                 'path': 'acceptParams',
@@ -11826,7 +12064,6 @@ CATALOG = {
             'key': {
                 'path': 'key',
                 'kind': 'str',
-                'sensitive': True,
             },
             'command': {
                 'path': 'command',

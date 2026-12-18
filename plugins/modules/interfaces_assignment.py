@@ -9,7 +9,7 @@ from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: interfaces_assignment
-short_description: Manage Interfaces item on OPNsense
+short_description: Manage interface assignments on OPNsense
 version_added: 0.1.0
 description:
 - Create, update and delete items of C(interface) through the OPNsense API (C(interfaces/assignment/*Item)).
@@ -435,7 +435,7 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Ensure Interfaces item exists
+- name: Ensure interface assignments exists
   dragonsecurity.opnsense.interfaces_assignment:
     descr: example
 """
@@ -678,6 +678,7 @@ SPEC = {
             'kind': 'select',
         },
     },
+    'named_ids': True,
     'choices': {
         'disablevlanhwfilter': ['0', '1', '2'],
         'type4': ['', 'staticv4', 'dhcp', 'pppoe', 'ppp', 'pptp', 'l2tp'],

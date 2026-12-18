@@ -9,7 +9,7 @@ from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: interfaces_gif
-short_description: Manage Interfaces item on OPNsense
+short_description: Manage GIF tunnels on OPNsense
 version_added: 0.1.0
 description:
 - Create, update and delete items of C(gif) through the OPNsense API (C(interfaces/gif_settings/*Item)).
@@ -31,6 +31,7 @@ options:
     description:
     - Device
     - Required by OPNsense when creating.
+    - Chosen by OPNsense when the item is created; use it only with O(match).
     type: str
   remote_addr:
     description:
@@ -91,7 +92,7 @@ options:
     type: list
     elements: str
     default:
-    - gifif
+    - descr
   reload:
     description:
     - Apply the change to the running system.
@@ -110,9 +111,9 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Ensure Interfaces item exists
+- name: Ensure GIF tunnels exists
   dragonsecurity.opnsense.interfaces_gif:
-    gifif: example
+    descr: example
 """
 
 RETURN = r"""
@@ -128,7 +129,7 @@ SPEC = {
     'controller': 'interfaces/gif_settings',
     'item': 'Item',
     'root': 'gif',
-    'key': ['gifif'],
+    'key': ['descr'],
     'apply': 'interfaces/gif_settings/reconfigure',
     'fields': {
         'if': {
@@ -142,6 +143,7 @@ SPEC = {
         'gifif': {
             'path': 'gifif',
             'kind': 'str',
+            'assigned': True,
         },
         'remote_addr': {
             'path': 'remote-addr',

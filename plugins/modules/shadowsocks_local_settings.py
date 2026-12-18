@@ -62,9 +62,21 @@ options:
     - 'OPNsense default: C(aes-256-gcm).'
     type: str
     choices:
-    - Secure
-    - Deprecated
-    - Insecure
+    - aes-128-gcm
+    - aes-256-gcm
+    - 2022-blake3-aes-128-gcm
+    - 2022-blake3-aes-256-gcm
+    - 2022-blake3-chacha8-poly1305
+    - 2022-blake3-chacha20-poly1305
+    - chacha20-ietf-poly1305
+    - aes-128-cfb
+    - aes-128-ctr
+    - aes-192-cfb
+    - aes-192-ctr
+    - aes-192-gcm
+    - aes-256-cfb
+    - aes-256-ctr
+    - none
   reload:
     description:
     - Apply the change to the running system.
@@ -133,7 +145,23 @@ SPEC = {
         },
     },
     'choices': {
-        'cipher': ['Secure', 'Deprecated', 'Insecure'],
+        'cipher': [
+            'aes-128-gcm',
+            'aes-256-gcm',
+            '2022-blake3-aes-128-gcm',
+            '2022-blake3-aes-256-gcm',
+            '2022-blake3-chacha8-poly1305',
+            '2022-blake3-chacha20-poly1305',
+            'chacha20-ietf-poly1305',
+            'aes-128-cfb',
+            'aes-128-ctr',
+            'aes-192-cfb',
+            'aes-192-ctr',
+            'aes-192-gcm',
+            'aes-256-cfb',
+            'aes-256-ctr',
+            'none',
+        ],
     },
 }
 

@@ -22,6 +22,7 @@ options:
   refid:
     description:
     - Model field C(refid).
+    - Chosen by OPNsense when the item is created; use it only with O(match).
     type: str
   descr:
     description:
@@ -33,17 +34,157 @@ options:
     - Issuer
     - Accepts the option key or its display name.
     type: str
+  action:
+    description:
+    - Method
+    - Required by OPNsense when creating.
+    - Only used when the item is created; ignored for an existing one.
+    - Defaults to V(import) when creating.
+    type: str
+    choices:
+    - internal
+    - external
+    - import
+    - sign_csr
+    - import_csr
+    - reissue
+    - manual
+  key_type:
+    description:
+    - Key type
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(2048).'
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+    choices:
+    - '512'
+    - '1024'
+    - '2048'
+    - '3072'
+    - '4096'
+    - '7680'
+    - '8192'
+    - prime256v1
+    - secp384r1
+    - secp521r1
+  digest:
+    description:
+    - Digest Algorithm
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(sha256).'
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+    choices:
+    - sha1
+    - sha224
+    - sha256
+    - sha384
+    - sha512
+  cert_type:
+    description:
+    - Type
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(usr_cert).'
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+    choices:
+    - usr_cert
+    - server_cert
+    - combined_server_client
+    - v3_ca
+  lifetime:
+    description:
+    - Lifetime (days)
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(397).'
+    - Only used when the item is created; ignored for an existing one.
+    type: int
+  private_key_location:
+    description:
+    - Private key location
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(firewall).'
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+    choices:
+    - firewall
+    - local
+  city:
+    description:
+    - City
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  cert_state:
+    description:
+    - State or Province
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  organization:
+    description:
+    - Organization
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  organizationalunit:
+    description:
+    - Organizational Unit
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  country:
+    description:
+    - Country Code
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(NL).'
+    - Only used when the item is created; ignored for an existing one.
+    - Accepts the option key or its display name.
+    type: str
+  email:
+    description:
+    - Email Address
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  commonname:
+    description:
+    - Common Name
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  ocsp_uri:
+    description:
+    - OCSP uri
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  altnames_dns:
+    description:
+    - DNS domain names
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  altnames_ip:
+    description:
+    - IP addresses
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  altnames_uri:
+    description:
+    - URIs
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  altnames_email:
+    description:
+    - Email addresses
+    - Only used when the item is created; ignored for an existing one.
+    type: str
   crt:
     description:
-    - Model field C(crt).
-    type: str
-  csr:
-    description:
-    - Model field C(csr).
+    - Certificate in PEM format. Read from the firewall when OPNsense creates it.
     type: str
   prv:
     description:
-    - Model field C(prv).
+    - Private key in PEM format.
+    - 'Write-only: OPNsense does not return it, so it is sent on create and, with O(update_secrets=always),
+      on every run.'
+    type: str
+  csr:
+    description:
+    - Certificate signing request
     type: str
   state:
     description:
@@ -67,6 +208,15 @@ options:
     - Set V(false) when changing many items and apply once at the end.
     type: bool
     default: true
+  update_secrets:
+    description:
+    - V(on_create) sends write-only options only when creating the item.
+    - V(always) also sends them on every run, which then always reports a change.
+    type: str
+    choices:
+    - always
+    - on_create
+    default: on_create
 attributes:
   check_mode:
     support: full
@@ -103,6 +253,7 @@ SPEC = {
         'refid': {
             'path': 'refid',
             'kind': 'str',
+            'assigned': True,
         },
         'descr': {
             'path': 'descr',
@@ -112,18 +263,136 @@ SPEC = {
             'path': 'caref',
             'kind': 'select',
         },
-        'crt': {
-            'path': 'crt',
-            'kind': 'str',
+        'action': {
+            'path': 'action',
+            'kind': 'select',
+            'create_only': True,
         },
-        'csr': {
-            'path': 'csr',
+        'key_type': {
+            'path': 'key_type',
+            'kind': 'select',
+            'sensitive': True,
+            'create_only': True,
+        },
+        'digest': {
+            'path': 'digest',
+            'kind': 'select',
+            'create_only': True,
+        },
+        'cert_type': {
+            'path': 'cert_type',
+            'kind': 'select',
+            'create_only': True,
+        },
+        'lifetime': {
+            'path': 'lifetime',
+            'kind': 'int',
+            'create_only': True,
+        },
+        'private_key_location': {
+            'path': 'private_key_location',
+            'kind': 'select',
+            'sensitive': True,
+            'create_only': True,
+        },
+        'city': {
+            'path': 'city',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'cert_state': {
+            'path': 'state',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'organization': {
+            'path': 'organization',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'organizationalunit': {
+            'path': 'organizationalunit',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'country': {
+            'path': 'country',
+            'kind': 'select',
+            'create_only': True,
+        },
+        'email': {
+            'path': 'email',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'commonname': {
+            'path': 'commonname',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'ocsp_uri': {
+            'path': 'ocsp_uri',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'altnames_dns': {
+            'path': 'altnames_dns',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'altnames_ip': {
+            'path': 'altnames_ip',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'altnames_uri': {
+            'path': 'altnames_uri',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'altnames_email': {
+            'path': 'altnames_email',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'crt': {
+            'path': 'crt_payload',
             'kind': 'str',
         },
         'prv': {
-            'path': 'prv',
+            'path': 'prv_payload',
+            'kind': 'str',
+            'secret': True,
+            'sensitive': True,
+        },
+        'csr': {
+            'path': 'csr_payload',
             'kind': 'str',
         },
+    },
+    'create_defaults': {
+        'action': 'import',
+    },
+    'on_update': {
+        'action': 'manual',
+    },
+    'choices': {
+        'action': ['internal', 'external', 'import', 'sign_csr', 'import_csr', 'reissue', 'manual'],
+        'key_type': [
+            '512',
+            '1024',
+            '2048',
+            '3072',
+            '4096',
+            '7680',
+            '8192',
+            'prime256v1',
+            'secp384r1',
+            'secp521r1',
+        ],
+        'digest': ['sha1', 'sha224', 'sha256', 'sha384', 'sha512'],
+        'cert_type': ['usr_cert', 'server_cert', 'combined_server_client', 'v3_ca'],
+        'private_key_location': ['firewall', 'local'],
     },
 }
 

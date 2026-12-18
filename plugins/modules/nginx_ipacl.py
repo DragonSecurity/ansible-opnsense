@@ -27,9 +27,10 @@ options:
     type: str
   data:
     description:
-    - ACL Entries
-    - Required by OPNsense when creating.
-    type: str
+    - Rows, each with C(network) (an address or network), C(action) (V(allow) or V(deny)).
+    - The given rows replace the stored ones.
+    type: list
+    elements: dict
   default_action:
     description:
     - Default Action
@@ -99,7 +100,7 @@ SPEC = {
         },
         'data': {
             'path': 'data',
-            'kind': 'str',
+            'kind': 'records',
         },
         'default_action': {
             'path': 'default_action',

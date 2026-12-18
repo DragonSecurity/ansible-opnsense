@@ -24,10 +24,8 @@ options:
     - Set Code
     - DHCPv4 option to offer to the client.
     - Required by OPNsense when creating.
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - optgroup1
-    - optgroup2
   encoding:
     description:
     - Set Encoding
@@ -63,11 +61,8 @@ options:
     - Match Code
     - The server will only send the option defined in "Set DHCP option" if a client first sends the option
       defined in "Match DHCP option". Leave empty to always send the option.
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - ''
-    - optgroup1
-    - optgroup2
   match_encoding:
     description:
     - Match Encoding
@@ -186,7 +181,6 @@ SPEC = {
         },
     },
     'choices': {
-        'code': ['optgroup1', 'optgroup2'],
         'encoding': [
             'hex',
             'ipv4-address',
@@ -199,7 +193,6 @@ SPEC = {
             'string',
             'fqdn',
         ],
-        'match_code': ['', 'optgroup1', 'optgroup2'],
         'match_encoding': [
             '',
             'hex',

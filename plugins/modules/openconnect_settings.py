@@ -43,7 +43,8 @@ options:
     - Password
     - The password name for this connection. Be aware that it will stored in cleartext on this device.
     - 'OPNsense default: C(password).'
-    - 'Write-only: OPNsense does not return it, so setting it always reports a change.'
+    - 'Write-only: OPNsense does not return it, so it is sent along with other changes and, with O(update_secrets=always),
+      on every run.'
     type: str
   servercert:
     description:
@@ -113,6 +114,16 @@ options:
     - Apply the change to the running system.
     type: bool
     default: true
+  update_secrets:
+    description:
+    - V(with_changes) sends write-only options only when another option changes.
+    - V(always) sends them on every run, which then always reports a change. Use it once to change only
+      a write-only value.
+    type: str
+    choices:
+    - always
+    - with_changes
+    default: with_changes
 attributes:
   check_mode:
     support: full

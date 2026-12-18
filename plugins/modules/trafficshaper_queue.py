@@ -22,6 +22,7 @@ options:
   number:
     description:
     - Required by OPNsense when creating.
+    - Chosen by OPNsense when the item is created; use it only with O(match).
     type: int
   enabled:
     description:
@@ -166,6 +167,7 @@ SPEC = {
         'number': {
             'path': 'number',
             'kind': 'int',
+            'assigned': True,
         },
         'enabled': {
             'path': 'enabled',

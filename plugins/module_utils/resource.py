@@ -26,6 +26,7 @@ Field kinds:
   list         free-form multi-value (BaseSetField AsList), joined with `sep`
   select       one key of an option list (BaseListField)
   multiselect  several keys of an option list, joined with ","
+  records      rows of a sub-table, as a list of dicts of text values
 select/multiselect accept either the option key or its exact display text;
 with `relation` the diff shows display text instead of uuids.
 """
@@ -63,6 +64,8 @@ class Field:
     secret: bool = False        # write-only: the API does not return the stored value
     sensitive: bool = False     # hidden from logs and diffs
     default: str | None = None  # OPNsense default, used to identify an item when the option is unset
+    assigned: bool = False      # chosen by OPNsense (gif0, bridge1): usable in `match`, never sent
+    create_only: bool = False   # instruction for creating (key size, lifetime): not compared or sent later
 
 
 @dataclass
@@ -75,6 +78,14 @@ class ResourceSpec:
     fields: dict = field(default_factory=dict)  # option name -> Field
     search: str | None = None           # search verb when not search<Item> (e.g. searchJobs)
     create_defaults: dict = field(default_factory=dict)  # option -> value sent on create when unset
+    # Search leaves stored items out unless a setting has one of some values:
+    # {'get': endpoint, 'path': dotted path, 'values': [...], 'hint': what to do}
+    listed_when: dict | None = None
+    on_update: dict = field(default_factory=dict)  # option -> value always sent on update
+    # One module over several endpoints, picked by an option:
+    # {'option': 'type', 'default': 'forward', 'items': {'forward': 'Forward', 'dot': 'Dot'}}
+    variants: dict | None = None
+    named_ids: bool = False             # ids are names (opt1), not uuids, for ordinary items too
 
     @classmethod
     def from_dict(cls, data: dict) -> 'ResourceSpec':
@@ -115,6 +126,8 @@ def bury(data: dict, dotted: str, value):
 def from_api(spec: Field, value):
     """Normalize a get<Item> value; returns (value, option map or None)."""
     options = None
+    if spec.kind == 'records':
+        return [{k: str(v) for k, v in row.items()} for row in value or [] if isinstance(row, dict)], None
     if isinstance(value, list) and all(isinstance(v, dict) and 'selected' in v for v in value) \
             and (value or spec.kind in OPTION_KINDS):
         # PHP serialises an option map whose keys are exactly 0..n-1 (or that is
@@ -141,6 +154,8 @@ def from_api(spec: Field, value):
 
 
 def from_param(spec: Field, value):
+    if spec.kind == 'records':
+        return [{k: str(v) for k, v in row.items()} for row in value]
     if spec.kind in LIST_KINDS:
         return [str(v) for v in value]
     if spec.kind == 'bool':
@@ -150,7 +165,9 @@ def from_param(spec: Field, value):
     return value if isinstance(value, str) else str(value)
 
 
-def to_api(spec: Field, value) -> str:
+def to_api(spec: Field, value):
+    if spec.kind == 'records':
+        return value
     if spec.kind == 'list':
         return spec.sep.join(value)
     if spec.kind == 'multiselect':
@@ -168,7 +185,24 @@ def equal(spec: Field, current, desired) -> bool:
             return float(current) == float(desired)
         except (TypeError, ValueError):
             return str(current) == str(desired)
+    if spec.kind == 'str' and '\n' in str(desired).strip():  # PEM blocks and scripts: outer whitespace is lost
+        return str(current).strip() == str(desired).strip()
     return current == desired
+
+
+def apply_config(client: OPNsenseClient, endpoint: str) -> dict:
+    """POST a reconfigure/apply endpoint and raise unless it succeeded."""
+    resp = client.post(endpoint)
+    status = str(resp.get('status', '')).strip().lower() if isinstance(resp, dict) else ''
+    if not status or status == 'done' or status.startswith('ok'):
+        return resp
+    # With the service switched off OPNsense stops it, and reports a failure when it was
+    # not running in the first place (IPsec). That is the state we asked for.
+    if 'failed to stop' in str(resp.get('status_msg', '')):
+        state = client.get(endpoint.rsplit('/', 1)[0] + '/status')
+        if isinstance(state, dict) and state.get('status') in ('disabled', 'stopped'):
+            return resp
+    raise OPNsenseError(f'{endpoint} returned: {resp}')
 
 
 # --- resource ---------------------------------------------------------------
@@ -181,20 +215,25 @@ class ModelResource:
         self.client = client or OPNsenseClient(module)
         self.match = list(match or spec.key)
         self.update_secrets = update_secrets
+        self.item = spec.item
+        if spec.variants:
+            chosen = module.params.get(spec.variants['option']) or spec.variants['default']
+            self.item = spec.variants['items'][chosen]
         self.options = {}   # option name -> {key: display} from the last read
         self.result = dict(changed=False, diff=dict(before={}, after={}))
 
     def _path(self, verb: str) -> str:
         if verb == 'search' and self.spec.search:
             return f'{self.spec.controller}/{self.spec.search}'
-        return f'{self.spec.controller}/{verb}{self.spec.item}'
+        return f'{self.spec.controller}/{verb}{self.item}'
 
     # --- reads ---------------------------------------------------------------
 
     def read(self, uuid: str | None = None) -> dict:
         """Read one item (or, without uuid, the blank template)."""
         data = self.client.get(self._path('get'), *([uuid] if uuid else []))
-        item = data.get(self.spec.root) if isinstance(data, dict) and self.spec.root else data
+        # A root may be dotted: the proxy PAC endpoints answer {"pac": {"match": {...}}}.
+        item = dig(data, self.spec.root) if self.spec.root else data
         if not isinstance(item, dict) or not item:
             raise ItemNotFound(f"{self._path('get')}{'/' + uuid if uuid else ''} returned no item")
         current = {}
@@ -244,7 +283,25 @@ class ModelResource:
             raise OPNsenseError(
                 f"{len(found)} items match {want}; add options to `match` to tell them apart"
             )
+        if not found:
+            self.check_listed()
         return found[0] if found else (None, None)
+
+    def hidden_reason(self) -> str | None:
+        """Why search may leave stored items out right now, if it does."""
+        cond = self.spec.listed_when
+        if not cond:
+            return None
+        value = from_api(Field(path=cond['path'], kind='select'), dig(self.client.get(cond['get']), cond['path']))[0]
+        if value in cond['values']:
+            return None
+        return f"OPNsense does not list these items while {cond['path'].split('.')[-1]} is '{value}'; {cond['hint']}"
+
+    def check_listed(self):
+        """Without this a stored but unlisted item looks absent and is added again on every run."""
+        reason = self.hidden_reason()
+        if reason:
+            raise OPNsenseError(reason)
 
     # --- option-list mapping -------------------------------------------------
 
@@ -262,7 +319,11 @@ class ModelResource:
         values = value if isinstance(value, list) else [value]
         out = []
         for v in values:
-            keys = [k for k, display in options.items() if display == v] if v not in options else []
+            keys = []
+            if v not in options:
+                keys = [k for k, display in options.items() if display == v]
+                if not keys:  # composite names such as "%s %s" leave stray spaces
+                    keys = [k for k, display in options.items() if ' '.join(display.split()) == ' '.join(str(v).split())]
             out.append(keys[0] if len(keys) == 1 else v)
         return out if isinstance(value, list) else out[0]
 
@@ -283,29 +344,48 @@ class ModelResource:
             value = self.module.params.get(opt)
             if value is None and creating:
                 value = self.spec.create_defaults.get(opt)
-            if value is None:
+            if value is None or f.assigned:
                 continue
-            if f.secret and not creating and self.update_secrets == 'on_create':
+            if not creating and (f.create_only or (f.secret and self.update_secrets == 'on_create')):
                 continue
             out[opt] = self._map_options(opt, from_param(f, value))
         return out
+
+    def _whole(self, current: dict, changes: dict) -> dict:
+        """The item as the web UI posts it: every current value, with the changes on top.
+
+        Controllers rely on the whole form. Without it, changing the description of
+        an interface group renames the group to nothing in the rules that use it, and
+        changing a WireGuard peer removes it from its instances. Sensitive values stay
+        out: they may come back masked or hashed.
+        """
+        keep = {o: v for o, v in current.items()
+                if not (self.spec.fields[o].secret or self.spec.fields[o].sensitive
+                        or self.spec.fields[o].assigned or self.spec.fields[o].create_only)}
+        return {**keep, **self.spec.on_update, **changes}
 
     def _write(self, verb: str, values: dict, uuid: str | None = None) -> str | None:
         payload = {}
         for opt, value in values.items():
             f = self.spec.fields[opt]
             bury(payload, f.path, to_api(f, value))
-        body = {self.spec.root: payload} if self.spec.root else payload
+        body = payload
+        if self.spec.root:
+            body = {}
+            bury(body, self.spec.root, payload)
         resp = self.client.post(self._path(verb), *([uuid] if uuid else []), data=body)
         self._check(resp, verb)
         return resp.get('uuid', uuid)
+
+    def _suffix(self) -> str:
+        return self.item
 
     def _check(self, resp: dict, verb: str):
         if isinstance(resp, dict) and resp.get('result') in ('saved', 'deleted'):
             return
         validations = resp.get('validations') if isinstance(resp, dict) else None
         if validations:
-            prefix = f'{self.spec.root}.' if self.spec.root else ''
+            prefix = f"{self.spec.root.rsplit('.', 1)[-1]}." if self.spec.root else ''
             path_to_opt = {f.path: o for o, f in self.spec.fields.items()}
             msgs = []
             for name, msg in validations.items():
@@ -313,16 +393,20 @@ class ModelResource:
                 if isinstance(msg, list):
                     msg = ' '.join(str(m) for m in msg)
                 msgs.append(f'{path_to_opt.get(short, short)}: {msg}')
-            raise OPNsenseError(f'{verb}{self.spec.item} rejected: ' + '; '.join(msgs))
-        raise OPNsenseError(f'{verb}{self.spec.item} failed: {resp}')
+            raise OPNsenseError(f'{verb}{self._suffix()} rejected: ' + '; '.join(msgs))
+        raise OPNsenseError(f'{verb}{self._suffix()} failed: {resp}')
+
+    def _delete(self, uuid: str):
+        resp = self.client.post(self._path('del'), uuid)
+        # Some plugin controllers (os-wol 26.7) delete but forget to return the result:
+        # an empty answer is accepted when the item is gone.
+        if not resp and self.find()[0] is None:
+            return
+        self._check(resp, 'del')
 
     def apply(self):
-        if not self.spec.apply:
-            return
-        resp = self.client.post(self.spec.apply)
-        status = str(resp.get('status', '')).strip().lower() if isinstance(resp, dict) else ''
-        if status and status not in ('ok', 'done') and not status.startswith('ok'):
-            raise OPNsenseError(f'{self.spec.apply} returned: {resp}')
+        if self.spec.apply:
+            apply_config(self.client, self.spec.apply)
 
     # --- desired-state logic -------------------------------------------------
 
@@ -333,7 +417,7 @@ class ModelResource:
 
     def ensure(self, state: str = 'present', reload: bool = True) -> dict:
         check = self.module.check_mode
-        self.read()  # template: option lists for mapping names to keys
+        blank = self.read()  # the empty form; also the option lists for mapping names to keys
         uuid, current = self.find()
 
         if state == 'absent':
@@ -341,7 +425,7 @@ class ModelResource:
                 self.result.update(changed=True, uuid=uuid)
                 self.result['diff']['before'] = self._shown(current)
                 if not check:
-                    self._check(self.client.post(self._path('del'), uuid), 'del')
+                    self._delete(uuid)
             return self._finish(reload)
 
         if uuid is None:
@@ -349,7 +433,9 @@ class ModelResource:
             self.result['changed'] = True
             self.result['diff']['after'] = self._shown(want)
             if not check:
-                uuid = self._write('add', want)
+                # The web UI posts the whole form; some models only validate because of it
+                # (os-nginx defaults verify_client to "Off" where the option is "off").
+                uuid = self._write('add', self._whole(blank, want))
             self.result['uuid'] = uuid
             return self._finish(reload)
 
@@ -365,7 +451,7 @@ class ModelResource:
         if changes:
             self.result['changed'] = True
             if not check:
-                self._write('set', changes, uuid)
+                self._write('set', self._whole(current, changes), uuid)
         return self._finish(reload)
 
     def _finish(self, reload: bool) -> dict:
@@ -383,8 +469,13 @@ class SettingsResource(ModelResource):
     (``general.port``); only leaves the user set are compared and written.
     """
 
-    def __init__(self, module, spec: ResourceSpec, client: OPNsenseClient | None = None):
+    def __init__(self, module, spec: ResourceSpec, client: OPNsenseClient | None = None,
+                 update_secrets: str = 'with_changes'):
         super().__init__(module, spec, client)
+        self.update_secrets = update_secrets
+
+    def _suffix(self) -> str:
+        return ''  # settings have plain get/set
 
     def _leaf_params(self) -> dict:
         out = {}
@@ -419,8 +510,13 @@ class SettingsResource(ModelResource):
         current = self.read_settings()
         want = {o: self._map_options(o, from_param(self.spec.fields[o], v))
                 for o, v in self._leaf_params().items()}
+        # Write-only values read back empty: they cannot be compared, so they go along
+        # with other changes, or on every run with update_secrets=always.
+        secrets = {o: v for o, v in want.items() if self.spec.fields[o].secret}
         changes = {o: v for o, v in want.items()
-                   if not equal(self.spec.fields[o], current.get(o), v)}
+                   if o not in secrets and not equal(self.spec.fields[o], current.get(o), v)}
+        if changes or self.update_secrets == 'always':
+            changes.update(secrets)
         before = {o: current.get(o) for o in want}
         self.result['diff']['before'] = self._shown(before)
         self.result['diff']['after'] = self._shown(dict(before, **changes))
@@ -464,10 +560,13 @@ def list_items(resource: ModelResource, omit_defaults: bool = True,
     """
     spec = resource.spec
     template = resource.read()  # blank item: OPNsense's defaults and all option lists
-    rows = resource.client.post(resource._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
+    rows = []
+    for item in (spec.variants['items'].values() if spec.variants else [spec.item]):
+        resource.item = item
+        rows += resource.client.post(resource._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
     items = []
     for row in rows:
-        if not include_system and not _UUID.match(str(row.get('uuid', ''))):
+        if not include_system and not spec.named_ids and not _UUID.match(str(row.get('uuid', ''))):
             continue
         try:
             current = resource.read(row['uuid'])
@@ -476,7 +575,7 @@ def list_items(resource: ModelResource, omit_defaults: bool = True,
         entry = {}
         # identifying options first, then the rest in model order
         for opt, f in sorted(spec.fields.items(), key=lambda kv: kv[0] not in spec.key):
-            if (f.secret or f.sensitive) and not include_sensitive:
+            if f.create_only or ((f.secret or f.sensitive) and not include_sensitive):
                 continue
             value = current.get(opt)
             if opt not in spec.key and omit_defaults and equal(f, template.get(opt), value):

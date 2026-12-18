@@ -33,11 +33,37 @@ options:
     type: list
     elements: str
     choices:
-    - General Blocklists
-    - Hagezi Multi - Clean the Internet
-    - OISD Blocklists
-    - Hagezi Targeted Lists
-    - Minimal Hardware Requirements
+    - ag
+    - el
+    - ep
+    - nac
+    - sb
+    - yy
+    - hgz001
+    - hgz002
+    - hgz003
+    - hgz005
+    - hgz007
+    - oisd0
+    - oisd1
+    - oisd2
+    - hgz011
+    - hgz009
+    - hgz010
+    - hgz014
+    - hgz015
+    - hgz016
+    - hgz017
+    - hgz018
+    - hgz019
+    - hgz022
+    - hgz004
+    - hgz006
+    - hgz008
+    - hgz012
+    - hgz013
+    - hgz020
+    - hgz021
   lists:
     description:
     - URLs of Blocklists
@@ -205,11 +231,37 @@ SPEC = {
     },
     'choices': {
         'type': [
-            'General Blocklists',
-            'Hagezi Multi - Clean the Internet',
-            'OISD Blocklists',
-            'Hagezi Targeted Lists',
-            'Minimal Hardware Requirements',
+            'ag',
+            'el',
+            'ep',
+            'nac',
+            'sb',
+            'yy',
+            'hgz001',
+            'hgz002',
+            'hgz003',
+            'hgz005',
+            'hgz007',
+            'oisd0',
+            'oisd1',
+            'oisd2',
+            'hgz011',
+            'hgz009',
+            'hgz010',
+            'hgz014',
+            'hgz015',
+            'hgz016',
+            'hgz017',
+            'hgz018',
+            'hgz019',
+            'hgz022',
+            'hgz004',
+            'hgz006',
+            'hgz008',
+            'hgz012',
+            'hgz013',
+            'hgz020',
+            'hgz021',
         ],
     },
 }

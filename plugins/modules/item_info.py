@@ -122,7 +122,11 @@ def main():
                              f"item modules: {', '.join(sorted(CATALOG))}")
     spec = ResourceSpec.from_dict(CATALOG[name])
     try:
-        items = list_items(ModelResource(module, spec), module.params['omit_defaults'],
+        resource = ModelResource(module, spec)
+        hidden = resource.hidden_reason()
+        if hidden:
+            module.warn(hidden)
+        items = list_items(resource, module.params['omit_defaults'],
                            module.params['include_sensitive'], module.params['include_system'])
     except OPNsenseError as err:
         module.fail_json(msg=str(err))

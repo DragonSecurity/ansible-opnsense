@@ -21,10 +21,14 @@ extends_documentation_fragment:
 options:
   name:
     description:
+    - Name
+    - Enter a name for this match.
     - Required by OPNsense when creating.
     type: str
   proxy_type:
     description:
+    - Proxy Type
+    - Choose a proxy type. Usually you should use Direct for a direct connection or Proxy for a Proxy.
     - Required by OPNsense when creating.
     type: str
     choices:
@@ -37,11 +41,13 @@ options:
     - SOCKS5
   url:
     description:
-    - Model field C(url).
+    - URL
+    - Enter a proxy URL in the form proxy.example.com:3128.
     type: str
   description:
     description:
-    - Model field C(description).
+    - Description
+    - Enter a description for this proxy for your reference.
     type: str
   state:
     description:
@@ -94,7 +100,7 @@ from ansible_collections.dragonsecurity.opnsense.plugins.module_utils.runner imp
 SPEC = {
     'controller': 'proxy/settings',
     'item': 'PacProxy',
-    'root': 'proxy',
+    'root': 'pac.proxy',
     'key': ['name'],
     'apply': 'proxy/service/reconfigure',
     'fields': {

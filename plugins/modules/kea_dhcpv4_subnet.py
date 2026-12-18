@@ -31,11 +31,8 @@ options:
     - Match Code
     - Only clients sending the selected DHCP option with matching data may use this subnet. Leave empty
       to allow clients regardless of their DHCP options.
+    - Accepts the option key or its display name.
     type: str
-    choices:
-    - ''
-    - optgroup1
-    - optgroup2
   match_encoding:
     description:
     - Match Encoding
@@ -523,7 +520,6 @@ SPEC = {
         },
     },
     'choices': {
-        'match_code': ['', 'optgroup1', 'optgroup2'],
         'match_encoding': [
             '',
             'hex',

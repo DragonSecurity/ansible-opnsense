@@ -27,9 +27,10 @@ options:
     type: str
   data:
     description:
-    - Hostname Upstream Map
-    - Required by OPNsense when creating.
-    type: str
+    - Rows, each with C(hostname) (the requested name), C(upstream) (uuid of an nginx_upstream).
+    - The given rows replace the stored ones.
+    type: list
+    elements: dict
   state:
     description:
     - Whether the item should exist.
@@ -91,7 +92,7 @@ SPEC = {
         },
         'data': {
             'path': 'data',
-            'kind': 'str',
+            'kind': 'records',
         },
     },
 }

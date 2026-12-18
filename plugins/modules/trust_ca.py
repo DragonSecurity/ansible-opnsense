@@ -22,19 +22,12 @@ options:
   refid:
     description:
     - Model field C(refid).
+    - Chosen by OPNsense when the item is created; use it only with O(match).
     type: str
   descr:
     description:
     - Description
     - Required by OPNsense when creating.
-    type: str
-  crt:
-    description:
-    - Model field C(crt).
-    type: str
-  prv:
-    description:
-    - Model field C(prv).
     type: str
   serial:
     description:
@@ -46,6 +39,108 @@ options:
     description:
     - Issuer
     - Accepts the option key or its display name.
+    type: str
+  action:
+    description:
+    - Method
+    - Required by OPNsense when creating.
+    - Only used when the item is created; ignored for an existing one.
+    - Defaults to V(existing) when creating.
+    type: str
+    choices:
+    - existing
+    - internal
+    - ocsp
+  key_type:
+    description:
+    - Key type
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(2048).'
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+    choices:
+    - '512'
+    - '1024'
+    - '2048'
+    - '3072'
+    - '4096'
+    - '7680'
+    - '8192'
+    - prime256v1
+    - secp384r1
+    - secp521r1
+  digest:
+    description:
+    - Digest Algorithm
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(sha256).'
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+    choices:
+    - sha1
+    - sha224
+    - sha256
+    - sha384
+    - sha512
+  lifetime:
+    description:
+    - Lifetime (days)
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(825).'
+    - Only used when the item is created; ignored for an existing one.
+    type: int
+  city:
+    description:
+    - City
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  ca_state:
+    description:
+    - State or Province
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  organization:
+    description:
+    - Organization
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  organizationalunit:
+    description:
+    - Organizational Unit
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  country:
+    description:
+    - Country Code
+    - Required by OPNsense when creating.
+    - 'OPNsense default: C(NL).'
+    - Only used when the item is created; ignored for an existing one.
+    - Accepts the option key or its display name.
+    type: str
+  email:
+    description:
+    - Email Address
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  commonname:
+    description:
+    - Common Name
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  ocsp_uri:
+    description:
+    - OCSP uri
+    - Only used when the item is created; ignored for an existing one.
+    type: str
+  crt:
+    description:
+    - Certificate in PEM format. Read from the firewall when OPNsense creates it.
+    type: str
+  prv:
+    description:
+    - Private key in PEM format.
+    - 'Write-only: OPNsense does not return it, so it is sent on create and, with O(update_secrets=always),
+      on every run.'
     type: str
   state:
     description:
@@ -69,6 +164,15 @@ options:
     - Set V(false) when changing many items and apply once at the end.
     type: bool
     default: true
+  update_secrets:
+    description:
+    - V(on_create) sends write-only options only when creating the item.
+    - V(always) also sends them on every run, which then always reports a change.
+    type: str
+    choices:
+    - always
+    - on_create
+    default: on_create
 attributes:
   check_mode:
     support: full
@@ -105,17 +209,10 @@ SPEC = {
         'refid': {
             'path': 'refid',
             'kind': 'str',
+            'assigned': True,
         },
         'descr': {
             'path': 'descr',
-            'kind': 'str',
-        },
-        'crt': {
-            'path': 'crt',
-            'kind': 'str',
-        },
-        'prv': {
-            'path': 'prv',
             'kind': 'str',
         },
         'serial': {
@@ -126,6 +223,99 @@ SPEC = {
             'path': 'caref',
             'kind': 'select',
         },
+        'action': {
+            'path': 'action',
+            'kind': 'select',
+            'create_only': True,
+        },
+        'key_type': {
+            'path': 'key_type',
+            'kind': 'select',
+            'sensitive': True,
+            'create_only': True,
+        },
+        'digest': {
+            'path': 'digest',
+            'kind': 'select',
+            'create_only': True,
+        },
+        'lifetime': {
+            'path': 'lifetime',
+            'kind': 'int',
+            'create_only': True,
+        },
+        'city': {
+            'path': 'city',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'ca_state': {
+            'path': 'state',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'organization': {
+            'path': 'organization',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'organizationalunit': {
+            'path': 'organizationalunit',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'country': {
+            'path': 'country',
+            'kind': 'select',
+            'create_only': True,
+        },
+        'email': {
+            'path': 'email',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'commonname': {
+            'path': 'commonname',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'ocsp_uri': {
+            'path': 'ocsp_uri',
+            'kind': 'str',
+            'create_only': True,
+        },
+        'crt': {
+            'path': 'crt_payload',
+            'kind': 'str',
+        },
+        'prv': {
+            'path': 'prv_payload',
+            'kind': 'str',
+            'secret': True,
+            'sensitive': True,
+        },
+    },
+    'create_defaults': {
+        'action': 'existing',
+    },
+    'on_update': {
+        'action': 'existing',
+    },
+    'choices': {
+        'action': ['existing', 'internal', 'ocsp'],
+        'key_type': [
+            '512',
+            '1024',
+            '2048',
+            '3072',
+            '4096',
+            '7680',
+            '8192',
+            'prime256v1',
+            'secp384r1',
+            'secp521r1',
+        ],
+        'digest': ['sha1', 'sha224', 'sha256', 'sha384', 'sha512'],
     },
 }
 
