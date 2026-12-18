@@ -428,13 +428,18 @@ def resources(src: Source, overrides: dict):
             missing = [v for v in CRUD[1:] if f'{v}{item}Action' not in own]
             if not search:
                 missing.insert(0, 'search')
+            ov = overrides.get('resources', {}).get(rid, {})
+            # verbs that exist once per variant instead (BIND's addPrimaryDomain)
+            variants = ov.get('variants') or {}
+            missing = [v for v in missing if not (
+                v in variants.get('verbs', ())
+                and all(f'{v}{name}Action' in own for name in variants['items'].values()))]
             if not item and missing:
                 continue
             if missing:
                 if 'add' in missing or 'del' in missing:
                     report.append((rid, 'skipped', f"no {'/'.join(missing)} endpoint"))
                 continue
-            ov = overrides.get('resources', {}).get(rid, {})
             if ov.get('skip'):
                 report.append((rid, 'skipped', ov['skip']))
                 continue
@@ -463,7 +468,7 @@ def resources(src: Source, overrides: dict):
                 continue
             res = build(src, overrides, rid, ctrl_url, item, root, path, apply,
                         module_dir, item_el, ov, report, model_dir)
-            if res and search != f'search{item}':
+            if res and search and search != f'search{item}':
                 res['spec']['search'] = search
             found.append(res)
     return [f for f in found if f], report

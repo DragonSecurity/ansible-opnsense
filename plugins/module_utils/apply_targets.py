@@ -13,6 +13,7 @@ TARGETS = {
     'beats_settings': 'beats/service/reconfigure',
     'bind_acl': 'bind/service/reconfigure',
     'bind_dnsbl_settings': 'bind/service/reconfigure',
+    'bind_domain': 'bind/service/reconfigure',
     'bind_record': 'bind/service/reconfigure',
     'bind_settings': 'bind/service/reconfigure',
     'caddy_reverse_proxy_access_list': 'caddy/service/reconfigure',

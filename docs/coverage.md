@@ -1,6 +1,6 @@
 # Coverage (OPNsense 26.7.11)
 
-272 modules generated. Hand-written: firmware, item_info, ping, plugin, reload, snapshot.
+273 modules generated. Hand-written: firmware, item_info, ping, plugin, reload, snapshot.
 
 | Module | Endpoint | Identified by | Applied with |
 |---|---|---|---|
@@ -13,7 +13,8 @@
 | `beats_settings` | `beats/settings/get+set` | _settings_ | `beats/service/reconfigure` |
 | `bind_acl` | `bind/acl/*Acl` | name | `bind/service/reconfigure` |
 | `bind_dnsbl_settings` | `bind/dnsbl/get+set` | _settings_ | `bind/service/reconfigure` |
-| `bind_record` | `bind/record/*Record` | name | `bind/service/reconfigure` |
+| `bind_domain` | `bind/domain/*Domain` | domainname | `bind/service/reconfigure` |
+| `bind_record` | `bind/record/*Record` | domain, name, type | `bind/service/reconfigure` |
 | `bind_settings` | `bind/general/get+set` | _settings_ | `bind/service/reconfigure` |
 | `caddy_reverse_proxy_access_list` | `caddy/reverse_proxy/*AccessList` | description | `caddy/service/reconfigure` |
 | `caddy_reverse_proxy_basic_auth` | `caddy/reverse_proxy/*BasicAuth` | description | `caddy/service/reconfigure` |
@@ -286,7 +287,6 @@
 | `auth/priv/Item` | skipped | no search/add/del endpoint |
 | `auth/user/-` | field skipped | group_memberships: volatile |
 | `auth/user/-` | field skipped | scrambled_password: volatile |
-| `bind/domain/Domain` | skipped | no search/add endpoint |
 | `caddy/reverse_proxy/AccessList` | note | identified by description (no natural key in the model) |
 | `caddy/reverse_proxy/AllReverseDomains` | skipped | no search/add/set/del endpoint |
 | `caddy/reverse_proxy/BasicAuth` | note | identified by description (no natural key in the model) |

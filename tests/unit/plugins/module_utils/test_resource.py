@@ -388,6 +388,44 @@ def test_variant_option_picks_the_endpoint(client):
     assert ModelResource(FakeModule(name='t1', kind='b'), spec, client)._path('add') == 'test/thing/addDot'
 
 
+class TypedClient(FakeClient):
+    """BIND zones: search and add per type (searchA, addB), get/set/del shared."""
+
+    def post(self, path, *args, data=None):
+        verb = path.rsplit('/', 1)[1]
+        if verb in ('searchA', 'searchB'):
+            self.calls.append(('POST', path, args, data))
+            return {'rows': [{'uuid': u, 'name': i.get('name')} for u, i in self.items.items()
+                             if i.get('kind', 'a') == verb[-1].lower()]}
+        if verb in ('addA', 'addB'):
+            data = copy.deepcopy(data)
+            data['thing']['kind'] = verb[-1].lower()  # the endpoint decides the type
+            return super().post(path[:-len(verb)] + 'addItem', *args, data=data)
+        return super().post(path, *args, data=data)
+
+
+TYPED = replace(SPEC, key=['name'], variants={
+    'option': 'kind', 'default': 'a', 'verbs': ['search', 'add'], 'items': {'a': 'A', 'b': 'B'}})
+
+
+def test_variant_verbs_vary_only_those_endpoints(client):
+    r = ModelResource(FakeModule(name='t1', kind='b'), TYPED, client)
+    assert (r._path('add'), r._path('get'), r._path('set')) == (
+        'test/thing/addB', 'test/thing/getItem', 'test/thing/setItem')
+
+
+def test_changing_the_variant_converts_the_item_in_place():
+    client = TypedClient()
+    created = ModelResource(FakeModule(name='t1'), TYPED, client).ensure()
+    assert created['changed'] and client.items[UUID0]['kind'] == 'a'
+    changed = ModelResource(FakeModule(name='t1', kind='b'), TYPED, client).ensure()
+    assert changed['changed'] and list(client.items) == [UUID0]
+    assert client.items[UUID0]['kind'] == 'b'
+    assert not ModelResource(FakeModule(name='t1', kind='b'), TYPED, client).ensure()['changed']
+    assert not ModelResource(FakeModule(name='t1'), TYPED, client).ensure()['changed']  # type left alone
+    assert [e['name'] for e in list_items(ModelResource(FakeModule(), TYPED, client))] == ['t1']
+
+
 def test_outer_whitespace_of_multiline_text_is_not_a_change():
     f = Field(path='crt', kind='str')
     assert equal(f, '-----BEGIN-----\nx\n', '-----BEGIN-----\nx')
