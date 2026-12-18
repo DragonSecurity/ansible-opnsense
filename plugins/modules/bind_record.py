@@ -9,7 +9,7 @@ from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: bind_record
-short_description: Manage Bind record on OPNsense
+short_description: Manage BIND zone records on OPNsense
 version_added: 0.1.0
 description:
 - Create, update and delete items of C(records.record) through the OPNsense API (C(bind/record/*Record)).
@@ -35,8 +35,9 @@ options:
     type: str
   name:
     description:
-    - Name
-    - Set the name for this record.
+    - The record name within its zone; an empty string is the zone apex.
+    - With O(domain) and O(type) it identifies the record. For several records of one name and type (round-robin
+      A records), add O(value) to O(match).
     type: str
   type:
     description:
@@ -86,7 +87,9 @@ options:
     type: list
     elements: str
     default:
+    - domain
     - name
+    - type
   reload:
     description:
     - Apply the change to the running system.
@@ -105,9 +108,11 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Ensure Bind record exists
+- name: Ensure BIND zone records exists
   dragonsecurity.opnsense.bind_record:
+    domain: example
     name: example
+    type: A
 """
 
 RETURN = r"""
@@ -123,7 +128,7 @@ SPEC = {
     'controller': 'bind/record',
     'item': 'Record',
     'root': 'record',
-    'key': ['name'],
+    'key': ['domain', 'name', 'type'],
     'apply': 'bind/service/reconfigure',
     'fields': {
         'enabled': {
@@ -142,6 +147,7 @@ SPEC = {
         'type': {
             'path': 'type',
             'kind': 'select',
+            'default': 'A',
         },
         'value': {
             'path': 'value',

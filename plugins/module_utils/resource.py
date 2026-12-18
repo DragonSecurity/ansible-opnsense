@@ -84,6 +84,9 @@ class ResourceSpec:
     on_update: dict = field(default_factory=dict)  # option -> value always sent on update
     # One module over several endpoints, picked by an option:
     # {'option': 'type', 'default': 'forward', 'items': {'forward': 'Forward', 'dot': 'Dot'}}
+    # With 'verbs', only those verbs are per variant and the rest use `item`
+    # (BIND: searchPrimaryDomain and addPrimaryDomain, but getDomain); lookups
+    # then search every variant, so changing the option updates the item.
     variants: dict | None = None
     named_ids: bool = False             # ids are names (opt1), not uuids, for ordinary items too
 
@@ -216,16 +219,34 @@ class ModelResource:
         self.match = list(match or spec.key)
         self.update_secrets = update_secrets
         self.item = spec.item
+        self.variant = spec.item
         if spec.variants:
             chosen = module.params.get(spec.variants['option']) or spec.variants['default']
-            self.item = spec.variants['items'][chosen]
+            self.variant = spec.variants['items'][chosen]
+            if not spec.variants.get('verbs'):
+                self.item = self.variant
         self.options = {}   # option name -> {key: display} from the last read
         self.result = dict(changed=False, diff=dict(before={}, after={}))
 
-    def _path(self, verb: str) -> str:
+    def _path(self, verb: str, variant: str | None = None) -> str:
         if verb == 'search' and self.spec.search:
             return f'{self.spec.controller}/{self.spec.search}'
-        return f'{self.spec.controller}/{verb}{self.item}'
+        if self.spec.variants and verb in self.spec.variants.get('verbs', ()):
+            return f'{self.spec.controller}/{verb}{variant or self.variant}'
+        return f'{self.spec.controller}/{verb}{variant or self.item}'
+
+    def search_rows(self, every_variant: bool = False) -> list:
+        """Search rows; of every variant when asked or when only some verbs vary."""
+        variants = self.spec.variants
+        if variants and (every_variant or variants.get('verbs')):
+            names = list(dict.fromkeys(variants['items'].values()))
+        else:
+            names = [None]
+        rows = []
+        for name in names:
+            rows += self.client.post(self._path('search', name),
+                                     data={'current': 1, 'rowCount': -1}).get('rows', [])
+        return rows
 
     # --- reads ---------------------------------------------------------------
 
@@ -260,7 +281,7 @@ class ModelResource:
                 raise OPNsenseError(f"'{opt}' is required: it identifies the item (see `match`)")
             want[opt] = self._map_options(opt, from_param(self.spec.fields[opt], value))
 
-        rows = self.client.post(self._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
+        rows = self.search_rows()
 
         # Cheap pre-filter on plain text keys (search rows show display text for list fields).
         def row_may_match(row):
@@ -560,10 +581,7 @@ def list_items(resource: ModelResource, omit_defaults: bool = True,
     """
     spec = resource.spec
     template = resource.read()  # blank item: OPNsense's defaults and all option lists
-    rows = []
-    for item in (spec.variants['items'].values() if spec.variants else [spec.item]):
-        resource.item = item
-        rows += resource.client.post(resource._path('search'), data={'current': 1, 'rowCount': -1}).get('rows', [])
+    rows = resource.search_rows(every_variant=True)
     items = []
     for row in rows:
         if not include_system and not spec.named_ids and not _UUID.match(str(row.get('uuid', ''))):

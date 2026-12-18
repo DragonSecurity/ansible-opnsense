@@ -15,7 +15,7 @@ out and why.
 |---|---|
 | Core items (aliases, rules, NAT, routes, gateways, VLANs, VIPs, Unbound, Kea, IPsec, OpenVPN, WireGuard, users, certificates, cron, ...) | 78 |
 | Core settings pages (Unbound, Dnsmasq, Kea, IDS, IPsec, Monit, syslog, HA sync, ...) | 16 |
-| Plugins (HAProxy, ACME, FRR, Nginx, Caddy, Tailscale, Postfix, ... items and settings) | 177 |
+| Plugins (HAProxy, ACME, FRR, Nginx, Caddy, Tailscale, Postfix, ... items and settings) | 178 |
 | Hand-written: `plugin` (install/remove plugins), `firmware` (updates), `snapshot` (ZFS snapshots), `item_info` (export), `ping` (connection check), `reload` (apply as a handler) | 6 |
 
 ## Installation
@@ -191,11 +191,10 @@ rejected or the API user lacks a privilege:
 * **No rule rollback.** OPNsense 26.7 removed the filter savepoint/rollback API,
   so a rule that cuts off the API cannot be undone automatically. Test rule
   changes with `--check --diff` and keep console access.
-* **Tested live, all but two.** Every module has run against a 26.7.11
+* **Tested live, all but one.** Every module has run against a 26.7.11
   firewall with its plugin installed: create, read back, update and delete for
-  items, change and restore for settings pages. Not run: `interfaces_wireless`
-  (needs a wireless card) and `bind_record` (needs a zone, which no module
-  manages yet).
+  items, change and restore for settings pages. Not run: `interfaces_wireless`,
+  as the test firewall is a VM with no wireless hardware.
 * **Plugin quirks the modules cannot fix.** os-nginx 26.7 leaves the old rows
   behind on every edit of an SNI forward or IP ACL, and they keep the upstream
   they name from being deleted. Some settings pages (Beats, Cloudflared) accept

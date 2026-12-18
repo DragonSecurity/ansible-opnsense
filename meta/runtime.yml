@@ -13,6 +13,7 @@ action_groups:
   - beats_settings
   - bind_acl
   - bind_dnsbl_settings
+  - bind_domain
   - bind_record
   - bind_settings
   - caddy_reverse_proxy_access_list

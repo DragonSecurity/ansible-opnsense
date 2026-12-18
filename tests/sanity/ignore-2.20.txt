@@ -7,6 +7,7 @@ plugins/modules/auth_user.py validate-modules:missing-gplv3-license # Apache-2.0
 plugins/modules/beats_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/bind_acl.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/bind_dnsbl_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
+plugins/modules/bind_domain.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/bind_record.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/bind_settings.py validate-modules:missing-gplv3-license # Apache-2.0 licensed
 plugins/modules/caddy_reverse_proxy_access_list.py validate-modules:missing-gplv3-license # Apache-2.0 licensed

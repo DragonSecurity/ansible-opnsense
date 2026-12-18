@@ -22,7 +22,7 @@ field_types:
 #   secret: options that are write-only although the form does not say so
 #   create_only: options that only say how to create the item
 #   on_update: values every update has to carry
-#   variants: endpoints chosen by the value of an option
+#   variants: endpoints chosen by the value of an option (verbs: only these vary)
 #   docs: replacement option descriptions
 #   records: fields the controller exchanges as rows (option -> column -> meaning)
 #   skip:  reason not to generate it
@@ -69,6 +69,29 @@ resources:
     create_defaults: {type: forward}
     # the endpoint decides the type; the posted one is ignored
     variants: {option: type, default: forward, items: {forward: Forward, dot: Dot}}
+  bind/domain/Domain:
+    name: bind_domain
+    key: [domainname]
+    label: BIND zones (primary, secondary and forward)
+    version_added: 0.4.0
+    drop_fields: [serial]            # OPNsense stamps it on every change
+    secret: [transferkey]
+    # search and add exist per type (searchPrimaryDomain, addSecondaryDomain);
+    # get/set/del are shared, so a zone keeps its uuid when its type changes
+    variants: {option: type, default: primary, verbs: [search, add],
+               items: {primary: PrimaryDomain, secondary: SecondaryDomain, forward: ForwardDomain}}
+    docs:
+      type:
+      - The kind of zone. A zone is found whatever its type, so changing it converts the zone in place.
+      - Creates a C(primary) zone when unset; an existing zone keeps its type.
+  bind/record/Record:
+    key: [domain, name, type]
+    label: BIND zone records
+    docs:
+      name:
+      - The record name within its zone; an empty string is the zone apex.
+      - With O(domain) and O(type) it identifies the record. For several records of one name and type
+        (round-robin A records), add O(value) to O(match).
   unbound/settings/HostAlias:         {key: [hostname, domain], label: Unbound host override aliases}
   unbound/settings/HostOverride:      {key: [hostname, domain, rr], label: Unbound host overrides}
 

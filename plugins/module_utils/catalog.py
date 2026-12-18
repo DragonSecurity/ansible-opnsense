@@ -230,11 +230,117 @@ CATALOG = {
             },
         },
     },
+    'bind_domain': {
+        'controller': 'bind/domain',
+        'item': 'Domain',
+        'root': 'domain',
+        'key': ['domainname'],
+        'apply': 'bind/service/reconfigure',
+        'fields': {
+            'enabled': {
+                'path': 'enabled',
+                'kind': 'bool',
+            },
+            'type': {
+                'path': 'type',
+                'kind': 'select',
+            },
+            'primaryip': {
+                'path': 'primaryip',
+                'kind': 'list',
+                'sep': ',',
+            },
+            'forwardserver': {
+                'path': 'forwardserver',
+                'kind': 'list',
+                'sep': ',',
+            },
+            'transferkeyalgo': {
+                'path': 'transferkeyalgo',
+                'kind': 'select',
+            },
+            'transferkeyname': {
+                'path': 'transferkeyname',
+                'kind': 'str',
+            },
+            'transferkey': {
+                'path': 'transferkey',
+                'kind': 'str',
+                'secret': True,
+                'sensitive': True,
+            },
+            'allownotifysecondary': {
+                'path': 'allownotifysecondary',
+                'kind': 'list',
+                'sep': ',',
+            },
+            'domainname': {
+                'path': 'domainname',
+                'kind': 'str',
+            },
+            'allowtransfer': {
+                'path': 'allowtransfer',
+                'kind': 'multiselect',
+                'relation': True,
+            },
+            'allowrndctransfer': {
+                'path': 'allowrndctransfer',
+                'kind': 'bool',
+            },
+            'allowquery': {
+                'path': 'allowquery',
+                'kind': 'multiselect',
+                'relation': True,
+            },
+            'allowrndcupdate': {
+                'path': 'allowrndcupdate',
+                'kind': 'bool',
+            },
+            'ttl': {
+                'path': 'ttl',
+                'kind': 'int',
+            },
+            'refresh': {
+                'path': 'refresh',
+                'kind': 'int',
+            },
+            'retry': {
+                'path': 'retry',
+                'kind': 'int',
+            },
+            'expire': {
+                'path': 'expire',
+                'kind': 'int',
+            },
+            'negative': {
+                'path': 'negative',
+                'kind': 'int',
+            },
+            'mailadmin': {
+                'path': 'mailadmin',
+                'kind': 'str',
+            },
+            'dnsserver': {
+                'path': 'dnsserver',
+                'kind': 'str',
+            },
+        },
+        'variants': {
+            'option': 'type',
+            'default': 'primary',
+            'verbs': ['search', 'add'],
+            'items': {
+                'primary': 'PrimaryDomain',
+                'secondary': 'SecondaryDomain',
+                'forward': 'ForwardDomain',
+            },
+        },
+    },
     'bind_record': {
         'controller': 'bind/record',
         'item': 'Record',
         'root': 'record',
-        'key': ['name'],
+        'key': ['domain', 'name', 'type'],
         'apply': 'bind/service/reconfigure',
         'fields': {
             'enabled': {
@@ -253,6 +359,7 @@ CATALOG = {
             'type': {
                 'path': 'type',
                 'kind': 'select',
+                'default': 'A',
             },
             'value': {
                 'path': 'value',
