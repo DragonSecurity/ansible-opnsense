@@ -28,7 +28,7 @@ not on Ansible Galaxy. Pin a release in `requirements.yml`:
 collections:
   - name: https://github.com/DragonSecurity/ansible-opnsense.git
     type: git
-    version: v0.3.0  # x-release-please-version
+    version: v0.4.0  # x-release-please-version
 ```
 
 ```sh
