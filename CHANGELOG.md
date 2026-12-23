@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/DragonSecurity/ansible-opnsense/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Added
+
+* bind_domain module for BIND zones, and identify records by zone, name and type ([#19](https://github.com/DragonSecurity/ansible-opnsense/issues/19)) ([e767836](https://github.com/DragonSecurity/ansible-opnsense/commit/e7678360f87d77c801f71137c766a886c33bffc7))
+* firmware and snapshot modules, firewall_source_nat_settings, and fix updates that damaged related items ([#17](https://github.com/DragonSecurity/ansible-opnsense/issues/17)) ([d654899](https://github.com/DragonSecurity/ansible-opnsense/commit/d65489925948f812db08a6f67ecf3826146bde27))
+
+
+### Fixed
+
+* show OPNsense's own message when it refuses a request ([#16](https://github.com/DragonSecurity/ansible-opnsense/issues/16)) ([0948b39](https://github.com/DragonSecurity/ansible-opnsense/commit/0948b3963beb35c6a7f7e3d5a41484bbff9b5d9d))
+
+
+### Documentation
+
+* interfaces_lagg is tested live too ([#18](https://github.com/DragonSecurity/ansible-opnsense/issues/18)) ([527d89b](https://github.com/DragonSecurity/ansible-opnsense/commit/527d89b1740f43cd8944cb08aa7114c3b7dbdf64))
+* pin releases through the git tag in the install example ([#14](https://github.com/DragonSecurity/ansible-opnsense/issues/14)) ([03eb687](https://github.com/DragonSecurity/ansible-opnsense/commit/03eb6873012f69dde0db5ca323b8a4bae7d440ea))
+
 ## [0.3.0](https://github.com/DragonSecurity/ansible-opnsense/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
